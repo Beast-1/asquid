@@ -1,0 +1,92 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --font-serif: "InterDisplay", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "InterDisplay", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Inter", "Playwrite US Modern", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-playwrite: "Playwrite US Modern", "Inter", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-navy-950: #06101E;
+  --color-navy-900: #0B1A30;
+  --color-navy-800: #132846;
+  --color-azure-500: #0088FF;
+  --color-azure-600: #0070D6;
+  --color-cyan-400: #00D2FF;
+  --color-cream-50: #FAFAF7;
+  --color-stone-100: #F5F4EE;
+  --color-stone-200: #E7E4DA;
+  --color-pine-800: #1E4D3B;
+  --color-timber-700: #7C4D2B;
+  --color-clay-600: #B4532A;
+  --color-whatsapp-500: #1FA855;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
+    background-color: #FAFAF7;
+    color: #0B1A30;
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-serif, .font-editorial {
+    font-family: var(--font-display);
+    font-variation-settings: "opsz" 32;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+
+  .font-playwrite {
+    font-family: var(--font-playwrite);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Smooth photo scroll-snap carousel */
+.az-carousel-track {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.az-carousel-track::-webkit-scrollbar {
+  display: none;
+}
+.az-carousel-slide {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+}

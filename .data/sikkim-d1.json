@@ -1,0 +1,616 @@
+{
+  "listings": [
+    {
+      "id": "prop-pelling-khang",
+      "slug": "khangchendzonga-timber-farmhouse-pelling",
+      "title": "Khangchendzonga Heritage Timber Farmhouse",
+      "subtitle": "Hand-carved stone & pine cottage overlooking Upper Pelling ridge",
+      "category": "cottage",
+      "clusterId": "west-sikkim",
+      "locality": "Pelling",
+      "subLocality": "Upper Pelling Ridge",
+      "elevationFt": 6850,
+      "rate": 3200,
+      "cadence": "night",
+      "securityDeposit": 0,
+      "depositNote": "Zero security deposit for verified stays under 14 nights",
+      "minimumStay": "2 nights minimum · Monthly artist rates available",
+      "capacityLabel": "2 Bedrooms · Up to 4 guests",
+      "bedrooms": 2,
+      "areaSqFt": 1150,
+      "imageUrl": "/src/assets/images/listing_pelling_cottage_1797239766716.jpg",
+      "secondaryImages": [
+        "/src/assets/images/hero_sikkim_homestay_1797239766118.jpg",
+        "/src/assets/images/listing_ravangla_lodge_1797239767353.jpg"
+      ],
+      "amenities": [
+        "Mountain View",
+        "Room Heater/Geyser Available",
+        "Home-Cooked Meals",
+        "Parking Accessible",
+        "High-Speed Fiber Wifi"
+      ],
+      "fiberSpeedMbps": 75,
+      "trustBadges": [
+        "Verified Local Host",
+        "Azure Squid Certified",
+        "Community Homestay"
+      ],
+      "host": {
+        "name": "Passang Bhutia",
+        "town": "Pelling",
+        "headline": "Host: Passang from Pelling",
+        "isSuperhost": true,
+        "yearsHosting": 9,
+        "languages": [
+          "English"
+        ],
+        "whatsappNumber": "919832011402",
+        "bio": "Third-generation cardamom grower and woodcraft restorer. Guests share morning spiced tea on the east-facing veranda as first light hits the high Himalayan peaks.",
+        "responseTime": "Usually replies within 20 mins"
+      },
+      "houseRules": [
+        "Quiet mountain hours after 10:00 PM to respect neighbouring families",
+        "Remove outdoor boots on the pine veranda; woollen house slippers provided",
+        "Zero single-use plastics; filtered spring water refills available in the kitchen",
+        "Home-cooked seasonal dinner (mountain greens, wild ferns, and millet) served at 7:30 PM on request"
+      ],
+      "transitDistance": "15 mins from Pemayangtse Monastery · 5 hrs from NJP / Bagdogra",
+      "description": "Built from reclaimed local pine and dry-stacked Himalayan fieldstone, this two-storey heritage cottage sits above an organic cardamom terrace in Upper Pelling. Mornings open directly onto an unobstructed Kanchenjunga amphitheatre while evenings gather around a warm cast-iron wood stove.",
+      "latitude": 27.3198,
+      "longitude": 88.2401,
+      "status": "Active",
+      "featured": true,
+      "createdAt": "2026-12-12T10:25:00.425Z"
+    },
+    {
+      "id": "prop-gangtok-workation",
+      "slug": "deorali-pine-sunlight-workation-gangtok",
+      "title": "Deorali Sunlit Pine Workation Suite",
+      "subtitle": "Dedicated ergonomic desk, dual-ISP 150 Mbps fiber & valley panorama",
+      "category": "workation",
+      "clusterId": "east-sikkim",
+      "locality": "Gangtok (Deorali)",
+      "subLocality": "Near Ropeway & Namgyal Institute",
+      "elevationFt": 5400,
+      "rate": 26500,
+      "cadence": "month",
+      "securityDeposit": 15000,
+      "depositNote": "Refundable ₹15,000 security deposit returned at check-out inspection",
+      "minimumStay": "14 nights or monthly workation lease",
+      "capacityLabel": "Private Studio · 1–2 remote professionals",
+      "bedrooms": 1,
+      "areaSqFt": 480,
+      "imageUrl": "/src/assets/images/listing_gangtok_workation_1797239766819.jpg",
+      "secondaryImages": [
+        "/src/assets/images/hero_sikkim_homestay_1797239766118.jpg",
+        "/src/assets/images/listing_gangtok_cafe_1797239767170.jpg"
+      ],
+      "amenities": [
+        "Mountain View",
+        "High-Speed Fiber Wifi",
+        "Workstation Desk",
+        "Room Heater/Geyser Available",
+        "Home-Cooked Meals"
+      ],
+      "fiberSpeedMbps": 150,
+      "trustBadges": [
+        "Verified Local Host",
+        "Azure Squid Certified"
+      ],
+      "host": {
+        "name": "Karma Dorjee",
+        "town": "Gangtok",
+        "headline": "Host: Karma in Gangtok (Superhost)",
+        "isSuperhost": true,
+        "yearsHosting": 6,
+        "languages": [
+          "English"
+        ],
+        "whatsappNumber": "919733144209",
+        "bio": "Former telecom engineer who outfitted his family hilltop floor with redundant Airtel + local fiber lines and inverter backup specifically for designers, writers, and engineers working from Sikkim.",
+        "responseTime": "Usually replies within 10 mins"
+      },
+      "houseRules": [
+        "Inverter + silent UPS keeps Wi-Fi and desk power continuous during monsoon grid dips",
+        "12-minute uphill walk to MG Marg; shared taxi stand 200m down Deorali Market road",
+        "Respect shared family staircase quietude after 10:30 PM",
+        "Optional daily meal plan (breakfast & dinner) arranged directly with host on WhatsApp"
+      ],
+      "transitDistance": "8 mins walk to Deorali Ropeway · 45 mins from Pakyong Airport",
+      "description": "Designed specifically for focused mountain workations, this timber-framed corner studio pairs wide sunlit glass overlooking the Ranipool valley with a handcrafted walnut desk, 150 Mbps fiber broadband, and zero-lag power backup.",
+      "latitude": 27.3175,
+      "longitude": 88.6042,
+      "status": "Active",
+      "featured": true,
+      "createdAt": "2026-12-13T10:25:00.425Z"
+    },
+    {
+      "id": "prop-mgmarg-cafe-space",
+      "slug": "mg-marg-promenade-corner-cafe-retail",
+      "title": "MG Marg Stone Facade Corner Cafe & Studio",
+      "subtitle": "Turnkey pedestrian-promenade retail & bakery floor with cedar joinery",
+      "category": "commercial",
+      "clusterId": "east-sikkim",
+      "locality": "Gangtok (MG Marg)",
+      "subLocality": "Lower Promenade Lane, 60m off Main Square",
+      "elevationFt": 5520,
+      "rate": 58000,
+      "cadence": "month",
+      "securityDeposit": 120000,
+      "depositNote": "2 months refundable commercial deposit · Registered Sikkim trade lease",
+      "minimumStay": "11-month renewable commercial agreement",
+      "capacityLabel": "680 sq ft Ground Floor + Loft Storage",
+      "areaSqFt": 680,
+      "imageUrl": "/src/assets/images/listing_gangtok_cafe_1797239767170.jpg",
+      "secondaryImages": [
+        "/src/assets/images/listing_gangtok_workation_1797239766819.jpg"
+      ],
+      "amenities": [
+        "High-Speed Fiber Wifi",
+        "Room Heater/Geyser Available",
+        "Mountain View"
+      ],
+      "fiberSpeedMbps": 100,
+      "trustBadges": [
+        "Verified Local Host",
+        "Azure Squid Certified"
+      ],
+      "host": {
+        "name": "Sonam Gyatso",
+        "town": "Gangtok",
+        "headline": "Host: Sonam from Gangtok (Superhost)",
+        "isSuperhost": true,
+        "yearsHosting": 12,
+        "languages": [
+          "English"
+        ],
+        "whatsappNumber": "919832499811",
+        "bio": "Lifelong MG Marg heritage building custodian supporting local Sikkimese roasteries, bakeries, craft collectives, and boutique bookstores.",
+        "responseTime": "Replies within 30 mins during business hours"
+      },
+      "houseRules": [
+        "Gangtok Municipal Corporation zero-waste & non-plastic packaging compliance required",
+        "Heavy equipment or stock delivery permitted before 8:30 AM pedestrian lock",
+        "3-phase commercial electricity connection & grease-trap kitchen plumbing pre-installed",
+        "Signage must follow MG Marg timber & warm-lighting heritage facade guidelines"
+      ],
+      "transitDistance": "1 min walk to MG Marg Titanic Park · 5 mins to SNT Bus Terminus",
+      "description": "Rare ground-level corner storefront along a stone-paved promenade just off MG Marg. Features local grey stone masonry, warm cedar display windows, three-phase kitchen readiness, and high daily footfall from locals and discerning travellers.",
+      "latitude": 27.3292,
+      "longitude": 88.6129,
+      "status": "Active",
+      "featured": true,
+      "createdAt": "2026-12-11T10:25:00.425Z"
+    },
+    {
+      "id": "prop-ravangla-tea-lodge",
+      "slug": "temi-ravangla-cloud-ridge-homestay",
+      "title": "Cloud Ridge Tea-Garden Community Lodge",
+      "subtitle": "Stone hearth veranda & home-cooked organic meals near Temi slopes",
+      "category": "homestay",
+      "clusterId": "south-sikkim",
+      "locality": "Ravangla",
+      "subLocality": "Borong – Temi Forest Corridor",
+      "elevationFt": 6600,
+      "rate": 2850,
+      "cadence": "night",
+      "securityDeposit": 0,
+      "depositNote": "Zero security deposit · Confirm dates directly with Doma on WhatsApp",
+      "minimumStay": "1 night · Extended seasonal stays welcome",
+      "capacityLabel": "3 Private Rooms · Breakfast & evening tea included",
+      "bedrooms": 3,
+      "areaSqFt": 1400,
+      "imageUrl": "/src/assets/images/listing_ravangla_lodge_1797239767353.jpg",
+      "secondaryImages": [
+        "/src/assets/images/hero_sikkim_homestay_1797239766118.jpg"
+      ],
+      "amenities": [
+        "Mountain View",
+        "Home-Cooked Meals",
+        "Room Heater/Geyser Available",
+        "Parking Accessible",
+        "High-Speed Fiber Wifi"
+      ],
+      "fiberSpeedMbps": 60,
+      "trustBadges": [
+        "Verified Local Host",
+        "Community Homestay"
+      ],
+      "host": {
+        "name": "Doma Lepcha",
+        "town": "Ravangla",
+        "headline": "Host: Doma from Ravangla",
+        "isSuperhost": true,
+        "yearsHosting": 7,
+        "languages": [
+          "English"
+        ],
+        "whatsappNumber": "919647022318",
+        "bio": "Botanical guide and organic kitchen host cultivating heirloom vegetables, Temi first-flush tea tastings, and guided birding walks around Maenam Wildlife Sanctuary.",
+        "responseTime": "Usually replies within 15 mins"
+      },
+      "houseRules": [
+        "Gate closes at 9:30 PM; let Doma know early on WhatsApp for late Ravangla arrivals",
+        "Vegetarian and traditional Sikkimese meals cooked fresh from garden harvest",
+        "Respect quiet wildlife sanctuary buffer zone—no loud outdoor speakers"
+      ],
+      "transitDistance": "12 mins from Buddha Park Ravangla · 25 mins to Temi Tea Estate",
+      "description": "Set beside emerald terraced tea gardens and whispering pine groves, this warm stone-and-timber lodge lets you wake to valley clouds drifting past your wooden balcony and end evenings beside a crackling hearth.",
+      "latitude": 27.3065,
+      "longitude": 88.3638,
+      "status": "Active",
+      "featured": true,
+      "createdAt": "2026-12-10T10:25:00.425Z"
+    },
+    {
+      "id": "prop-lachung-river-lodge",
+      "slug": "lachung-chu-alpine-wooden-lodge",
+      "title": "Lachung Chu Alpine Riverfront Lodge",
+      "subtitle": "Carved wooden balcony above glacial waters en route to Yumthang",
+      "category": "homestay",
+      "clusterId": "north-sikkim",
+      "locality": "Lachung",
+      "subLocality": "Lower Katao Road River Bend",
+      "elevationFt": 8850,
+      "rate": 3900,
+      "cadence": "night",
+      "securityDeposit": 0,
+      "depositNote": "Includes all meals (breakfast, evening snacks & hot dinner) · Zero deposit",
+      "minimumStay": "1–4 nights (Permit-aligned mountain itinerary)",
+      "capacityLabel": "4 Heated Timber Rooms · En-suite geysers",
+      "bedrooms": 4,
+      "areaSqFt": 1850,
+      "imageUrl": "/src/assets/images/listing_lachung_valley_1797239767675.jpg",
+      "secondaryImages": [
+        "/src/assets/images/listing_pelling_cottage_1797239766716.jpg"
+      ],
+      "amenities": [
+        "Mountain View",
+        "Room Heater/Geyser Available",
+        "Home-Cooked Meals",
+        "Parking Accessible"
+      ],
+      "trustBadges": [
+        "Verified Local Host",
+        "Azure Squid Certified",
+        "Community Homestay"
+      ],
+      "host": {
+        "name": "Tenzing Lachungpa",
+        "town": "Lachung",
+        "headline": "Host: Tenzing from Lachung (Superhost)",
+        "isSuperhost": true,
+        "yearsHosting": 11,
+        "languages": [
+          "English"
+        ],
+        "whatsappNumber": "919434188904",
+        "bio": "Member of the traditional Lachung local community council. Helps every guest arrange North Sikkim Protected Area Permits smoothly before departing Gangtok.",
+        "responseTime": "Replies between mountain runs (within 45 mins)"
+      },
+      "houseRules": [
+        "Mandatory Protected Area Permit (PAP) required prior to crossing Mangan check-post",
+        "Heavy electric room heaters & hot water bags provided; avoid high-wattage hairdryers",
+        "Follow local community zero-waste norms across Lachung and Yumthang Valley"
+      ],
+      "permitNote": "North Sikkim Permit Advisory: Visitors require valid PAP/ILP clearance (2 passport photos + Voter ID/Passport/Driving License; PAN card not accepted). Send ID copies to Tenzing via WhatsApp 24 hrs prior.",
+      "transitDistance": "4.5 hrs from Gangtok via Mangan · 50 mins to Yumthang Valley",
+      "description": "Anchored in hand-hewn timber right above the crystalline Lachung river, this alpine sanctuary keeps winter chill at bay with insulated cedar walls, warm woollen throws, and hot mountain noodle soup after high-altitude excursions.",
+      "latitude": 27.6891,
+      "longitude": 88.743,
+      "status": "Active",
+      "featured": true,
+      "createdAt": "2026-12-09T10:25:00.425Z"
+    },
+    {
+      "id": "prop-tadong-residential",
+      "slug": "tadong-college-ridge-2bhk-residence",
+      "title": "Tadong Hillside 2BHK Family & Scholar Residence",
+      "subtitle": "Bright sunny long-term residential flat near Sikkim Manipal & Tadong Bazaar",
+      "category": "residential",
+      "clusterId": "east-sikkim",
+      "locality": "Gangtok (Tadong)",
+      "subLocality": "Upper Daragaon, 400m from NH10",
+      "elevationFt": 4350,
+      "rate": 16500,
+      "cadence": "month",
+      "securityDeposit": 20000,
+      "depositNote": "1.2x monthly rent refundable deposit · 11-month residential agreement",
+      "minimumStay": "6 months minimum residential lease",
+      "capacityLabel": "2 Bedrooms · Kitchen, Balcony & Bike/Car Bay",
+      "bedrooms": 2,
+      "areaSqFt": 920,
+      "imageUrl": "/src/assets/images/hero_sikkim_homestay_1797239766118.jpg",
+      "secondaryImages": [
+        "/src/assets/images/listing_gangtok_workation_1797239766819.jpg"
+      ],
+      "amenities": [
+        "High-Speed Fiber Wifi",
+        "Room Heater/Geyser Available",
+        "Parking Accessible",
+        "Mountain View",
+        "Workstation Desk"
+      ],
+      "fiberSpeedMbps": 100,
+      "trustBadges": [
+        "Verified Local Host",
+        "Azure Squid Certified"
+      ],
+      "host": {
+        "name": "Tshering Wangchuk",
+        "town": "Tadong, Gangtok",
+        "headline": "Host: Tshering in Tadong",
+        "isSuperhost": false,
+        "yearsHosting": 5,
+        "languages": [
+          "English"
+        ],
+        "whatsappNumber": "919832876120",
+        "bio": "Retired school principal offering quiet, sunlit residential floors for Sikkim University scholars, hospital staff, and young families settling in Gangtok.",
+        "responseTime": "Usually replies within 1 hour"
+      },
+      "houseRules": [
+        "Municipal water supply supplemented by 4,000L dedicated rooftop storage tank",
+        "Quiet residential building suitable for students, medical staff, and families",
+        "Sub-metered electricity billed at actual Sikkim Power tariff"
+      ],
+      "transitDistance": "5 mins to Sikkim Manipal Hospital · 15 mins to MG Marg",
+      "description": "A peaceful, south-facing 2BHK residential floor tucked off the NH10 bustle in Tadong. Built with warm timber floors, bright kitchen ventilation, reliable municipal + spring tank water, and gated scooter/compact car parking.",
+      "latitude": 27.3119,
+      "longitude": 88.5982,
+      "status": "Active",
+      "featured": false,
+      "createdAt": "2026-12-08T10:25:00.425Z"
+    },
+    {
+      "id": "prop-namchi-workation",
+      "slug": "namchi-solophok-nomad-wooden-loft",
+      "title": "Solophok Ridge Writers & Remote Loft",
+      "subtitle": "Quiet South Sikkim pine loft with 100 Mbps fiber & sunny reading deck",
+      "category": "workation",
+      "clusterId": "south-sikkim",
+      "locality": "Namchi",
+      "subLocality": "Assangthang – Solophok View Road",
+      "elevationFt": 5100,
+      "rate": 19800,
+      "cadence": "month",
+      "securityDeposit": 10000,
+      "depositNote": "₹10,000 refundable deposit · Weekly stays also open on request",
+      "minimumStay": "7 nights or monthly nomad pass",
+      "capacityLabel": "1 Bedroom Loft · Dedicated study + kitchenette",
+      "bedrooms": 1,
+      "areaSqFt": 520,
+      "imageUrl": "/src/assets/images/listing_gangtok_workation_1797239766819.jpg",
+      "secondaryImages": [
+        "/src/assets/images/listing_ravangla_lodge_1797239767353.jpg"
+      ],
+      "amenities": [
+        "High-Speed Fiber Wifi",
+        "Workstation Desk",
+        "Mountain View",
+        "Room Heater/Geyser Available",
+        "Parking Accessible"
+      ],
+      "fiberSpeedMbps": 100,
+      "trustBadges": [
+        "Verified Local Host",
+        "Community Homestay"
+      ],
+      "host": {
+        "name": "Sunita Pradhan",
+        "town": "Namchi",
+        "headline": "Host: Sunita from Namchi",
+        "isSuperhost": true,
+        "yearsHosting": 4,
+        "languages": [
+          "English"
+        ],
+        "whatsappNumber": "919734055912",
+        "bio": "Independent journalist and sourdough baker welcoming writers, researchers, and solo remote workers to sunny South Sikkim.",
+        "responseTime": "Usually replies within 25 mins"
+      },
+      "houseRules": [
+        "Morning sun reaches the balcony from 6:30 AM—ideal for winter workations",
+        "Dedicated JioFiber router inside loft with 6-hour battery backup",
+        "Local organic Saturday market is a 10-minute downhill walk"
+      ],
+      "transitDistance": "10 mins from Namchi Central Park · 3 hrs from Siliguri NJP",
+      "description": "Sun-drenched South Sikkim enjoys milder winters and bright blue skies even when higher valleys mist over. This private top-floor wooden loft pairs a calm workstation with views across Samdruptse hill.",
+      "latitude": 27.167,
+      "longitude": 88.3652,
+      "status": "Active",
+      "featured": true,
+      "createdAt": "2026-12-11T10:25:00.425Z"
+    },
+    {
+      "id": "prop-kalimpong-transit",
+      "slug": "kalimpong-orchid-veranda-heritage-stay",
+      "title": "Deolo Orchid Veranda Heritage Bungalow",
+      "subtitle": "Restored foothills transit cottage midway between Bagdogra & Gangtok",
+      "category": "cottage",
+      "clusterId": "foothills-transit",
+      "locality": "Kalimpong",
+      "subLocality": "Relli Road Pine Slope",
+      "elevationFt": 4100,
+      "rate": 2950,
+      "cadence": "night",
+      "securityDeposit": 0,
+      "depositNote": "Zero deposit · Ideal overnight or 1-week slow transit base",
+      "minimumStay": "1 night",
+      "capacityLabel": "2 Bedrooms · Nursery garden & private parking",
+      "bedrooms": 2,
+      "areaSqFt": 1050,
+      "imageUrl": "/src/assets/images/listing_pelling_cottage_1797239766716.jpg",
+      "secondaryImages": [
+        "/src/assets/images/listing_ravangla_lodge_1797239767353.jpg"
+      ],
+      "amenities": [
+        "Mountain View",
+        "Parking Accessible",
+        "Home-Cooked Meals",
+        "Room Heater/Geyser Available",
+        "High-Speed Fiber Wifi"
+      ],
+      "fiberSpeedMbps": 80,
+      "trustBadges": [
+        "Verified Local Host",
+        "Azure Squid Certified"
+      ],
+      "host": {
+        "name": "Bikash Rai",
+        "town": "Kalimpong",
+        "headline": "Host: Bikash from Kalimpong (Superhost)",
+        "isSuperhost": true,
+        "yearsHosting": 8,
+        "languages": [
+          "English"
+        ],
+        "whatsappNumber": "919832267015",
+        "bio": "Orchid cultivator hosting travellers breaking their journey from Bagdogra/NJP before ascending into East or West Sikkim.",
+        "responseTime": "Usually replies within 15 mins"
+      },
+      "houseRules": [
+        "Late check-ins accommodated for evening Bagdogra flights until 10:30 PM",
+        "Direct private cab tie-ups available via WhatsApp to Gangtok, Ravangla, and Pelling",
+        "Home-style Darjeeling orthodox tea & kalimpong cheese breakfast served"
+      ],
+      "transitDistance": "2.5 hrs from Bagdogra (IXB) · 2.5 hrs to Gangtok",
+      "description": "Skip rushed highway transit by resting in a restored timber-roofed orchid cottage in Kalimpong. Surrounded by ferns, cacti greenhouses, and quiet forest lanes before you climb deeper into Sikkim.",
+      "latitude": 27.0715,
+      "longitude": 88.4712,
+      "status": "Active",
+      "featured": false,
+      "createdAt": "2026-12-06T10:25:00.425Z"
+    },
+    {
+      "id": "prop-majitar-student-room",
+      "slug": "majitar-rangpo-river-scholar-studio",
+      "title": "Majitar Teesta Breeze Private Studio Room",
+      "subtitle": "Clean furnished student & faculty room 4 mins walk from SMIT campus",
+      "category": "residential",
+      "clusterId": "east-sikkim",
+      "locality": "Majitar",
+      "subLocality": "Riverside Academic Enclave",
+      "elevationFt": 1150,
+      "rate": 9500,
+      "cadence": "month",
+      "securityDeposit": 10000,
+      "depositNote": "₹10,000 refundable deposit · Semester-aligned flexible leases",
+      "minimumStay": "3 months (semester or internship friendly)",
+      "capacityLabel": "1 Furnished Room · Study desk, attached bath & geyser",
+      "bedrooms": 1,
+      "areaSqFt": 280,
+      "imageUrl": "/src/assets/images/listing_gangtok_workation_1797239766819.jpg",
+      "secondaryImages": [
+        "/src/assets/images/listing_gangtok_cafe_1797239767170.jpg"
+      ],
+      "amenities": [
+        "High-Speed Fiber Wifi",
+        "Workstation Desk",
+        "Room Heater/Geyser Available",
+        "Home-Cooked Meals",
+        "Parking Accessible"
+      ],
+      "fiberSpeedMbps": 100,
+      "trustBadges": [
+        "Verified Local Host",
+        "Community Homestay"
+      ],
+      "host": {
+        "name": "Pemba Sherpa",
+        "town": "Rangpo / Majitar",
+        "headline": "Host: Pemba in Majitar",
+        "isSuperhost": false,
+        "yearsHosting": 6,
+        "languages": [
+          "English"
+        ],
+        "whatsappNumber": "919733812450",
+        "bio": "Hosts visiting engineering faculty, interns, and SMIT students in a clean family-run residence overlooking the Teesta corridor.",
+        "responseTime": "Usually replies within 30 mins"
+      },
+      "houseRules": [
+        "Optional hygienic home-cooked weekday meal service available",
+        "Two-wheeler covered parking inside compound gate",
+        "No loud music after 10:00 PM during university exam cycles"
+      ],
+      "transitDistance": "4 mins walk to SMIT Majitar · 10 mins to Rangpo Border",
+      "description": "Thoughtfully furnished private study room along the warm Teesta valley floor in Majitar—ideal for visiting researchers, tech interns, and scholars seeking fiber internet, geyser comfort, and home-style meals.",
+      "latitude": 27.1825,
+      "longitude": 88.5019,
+      "status": "Active",
+      "featured": false,
+      "createdAt": "2026-12-04T10:25:00.425Z"
+    }
+  ],
+  "demands": [
+    {
+      "id": "dem-gangtok-workation-01",
+      "sessionKey": "seed-guest-1",
+      "posterName": "Ananya",
+      "whatsappNumber": "919830411290",
+      "category": "workation",
+      "clusterId": "east-sikkim",
+      "place": "Gangtok (Deorali)",
+      "minBudget": 18000,
+      "maxBudget": 28000,
+      "cadence": "month",
+      "bedrooms": 1,
+      "note": "Looking for a bright studio with 100+ Mbps fiber, backup inverter, and home-cooked evening meals for 2 months starting next Monday.",
+      "status": "open",
+      "createdAt": "2026-12-14T04:25:00.425Z"
+    },
+    {
+      "id": "dem-pelling-cottage-02",
+      "sessionKey": "seed-guest-2",
+      "posterName": "Siddharth & Maya",
+      "whatsappNumber": "919811744501",
+      "category": "cottage",
+      "clusterId": "west-sikkim",
+      "place": "Pelling",
+      "minBudget": 2500,
+      "maxBudget": 4000,
+      "cadence": "night",
+      "bedrooms": 2,
+      "note": "Seeking a quiet stone-and-pine cottage with direct Kanchenjunga morning view and room heater for a 10-night family retreat.",
+      "status": "open",
+      "createdAt": "2026-12-13T08:25:00.425Z"
+    },
+    {
+      "id": "dem-mgmarg-cafe-03",
+      "sessionKey": "seed-guest-3",
+      "posterName": "Rinchen",
+      "whatsappNumber": "919733098214",
+      "category": "commercial",
+      "clusterId": "east-sikkim",
+      "place": "Gangtok (MG Marg)",
+      "minBudget": 40000,
+      "maxBudget": 65000,
+      "cadence": "month",
+      "bedrooms": null,
+      "note": "Local specialty tea bar & sourdough bakery looking for 450–700 sq ft ground floor or promenade corner space near MG Marg or Lal Bazaar.",
+      "status": "open",
+      "createdAt": "2026-12-12T14:25:00.425Z"
+    },
+    {
+      "id": "dem-tadong-residential-04",
+      "sessionKey": "seed-guest-4",
+      "posterName": "Dr. Priscilla",
+      "whatsappNumber": "919434011892",
+      "category": "residential",
+      "clusterId": "east-sikkim",
+      "place": "Gangtok (Tadong)",
+      "minBudget": 12000,
+      "maxBudget": 18000,
+      "cadence": "month",
+      "bedrooms": 2,
+      "note": "Visiting medical faculty needing a quiet 2BHK residential floor within 15 mins walk of Sikkim Manipal Hospital with parking for a compact car.",
+      "status": "open",
+      "createdAt": "2026-12-11T12:25:00.425Z"
+    }
+  ],
+  "inquiries": [],
+  "savedBySession": {},
+  "reports": []
+}

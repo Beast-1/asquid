@@ -1,0 +1,6 @@
+{
+  "name": "Azure Squid Properties",
+  "description": "Azure Squid Properties (properties.azuresquid.in) — Stays, Workations & Mountain Spaces across Sikkim and the Darjeeling Himalayas.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
