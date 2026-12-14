@@ -1,4 +1,4 @@
-import { DemandItem } from '../types/property';
+import type { DemandItem } from '../types/property.ts';
 
 export const INITIAL_DEMANDS: DemandItem[] = [
   {

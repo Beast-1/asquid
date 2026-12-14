@@ -1,4 +1,4 @@
-import { PropertyListing } from '../types/property';
+import type { PropertyListing } from '../types/property.ts';
 
 export const INITIAL_PROPERTIES: PropertyListing[] = [
   {

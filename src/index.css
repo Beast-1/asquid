@@ -2,10 +2,10 @@
 @import "leaflet/dist/leaflet.css";
 
 @theme {
-  --font-serif: "InterDisplay", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-display: "InterDisplay", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-sans: "Inter", "Playwrite US Modern", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-playwrite: "Playwrite US Modern", "Inter", sans-serif;
+  --font-serif: "Syne", "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "Syne", "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-playwrite: "Playwrite US Modern", "Space Grotesk", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
   --color-navy-950: #06101E;
@@ -34,8 +34,6 @@
 
   h1, h2, h3, .font-serif, .font-editorial {
     font-family: var(--font-display);
-    font-variation-settings: "opsz" 32;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     letter-spacing: -0.025em;
     text-wrap: balance;
   }
