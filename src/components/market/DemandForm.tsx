@@ -15,8 +15,10 @@ const CATEGORIES: PropertyCategory[] = [
   'homestay',
   'workation',
   'cottage',
-  'commercial',
+  'pg',
   'residential',
+  'plot',
+  'commercial',
 ];
 
 interface DemandFormProps {
@@ -93,7 +95,7 @@ export function DemandForm({ open, onClose, onPosted }: DemandFormProps) {
   return (
     <Sheet open={open} onClose={resetAndClose} title="Post what you need in Sikkim" tall>
       {done ? (
-        <div className="p-5 rounded-xl bg-[#F5F4EE] border border-[#1E4D3B]/25 space-y-4">
+        <div className="p-5 rounded-xl bg-[#F3F2EC] border border-[#1E4D3B]/25 space-y-4">
           <div className="flex items-start gap-3">
             <CheckCircle2 className="w-5 h-5 text-[#1E4D3B] shrink-0 mt-0.5" />
             <div>
@@ -132,7 +134,7 @@ export function DemandForm({ open, onClose, onPosted }: DemandFormProps) {
                   className={`p-2.5 rounded-lg border text-left transition-colors cursor-pointer ${
                     category === cat
                       ? 'bg-[#0B1A30] text-[#FAFAF7] border-[#0B1A30]'
-                      : 'bg-[#F5F4EE] text-[#0B1A30] border-[#0B1A30]/12 hover:border-[#0088FF]'
+                      : 'bg-[#F3F2EC] text-[#0B1A30] border-[#0B1A30]/12 hover:border-[#0088FF]'
                   }`}
                 >
                   <div className="text-xs font-semibold">{SHORT_CATEGORY_LABELS[cat]}</div>
@@ -165,7 +167,7 @@ export function DemandForm({ open, onClose, onPosted }: DemandFormProps) {
                   const cl = SIKKIM_CLUSTERS.find((c) => c.id === nextId);
                   if (cl) setPlace(cl.localities[0]);
                 }}
-                className="w-full px-3.5 py-2.5 text-sm bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
+                className="w-full px-3.5 py-2.5 text-sm bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
               >
                 {SIKKIM_CLUSTERS.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -189,7 +191,7 @@ export function DemandForm({ open, onClose, onPosted }: DemandFormProps) {
                 onChange={(e) => setPlace(e.target.value)}
                 required
                 placeholder="e.g., Pelling or Gangtok (Deorali)"
-                className="w-full px-3.5 py-2.5 text-sm bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
+                className="w-full px-3.5 py-2.5 text-sm bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
               />
               <datalist id="sikkim-demand-localities">
                 {selectedCluster.localities.map((loc) => (
@@ -214,7 +216,7 @@ export function DemandForm({ open, onClose, onPosted }: DemandFormProps) {
                 value={posterName}
                 onChange={(e) => setPosterName(e.target.value)}
                 placeholder="e.g., Aditi Gurung"
-                className="w-full px-3.5 py-2.5 text-sm bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
+                className="w-full px-3.5 py-2.5 text-sm bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
               />
             </div>
 
@@ -232,7 +234,7 @@ export function DemandForm({ open, onClose, onPosted }: DemandFormProps) {
                 value={whatsappNumber}
                 onChange={(e) => setWhatsappNumber(e.target.value)}
                 placeholder="e.g., 9832012345"
-                className="w-full px-3.5 py-2.5 text-sm bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
+                className="w-full px-3.5 py-2.5 text-sm bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
               />
             </div>
           </div>
@@ -249,10 +251,11 @@ export function DemandForm({ open, onClose, onPosted }: DemandFormProps) {
                 id="dm-cadence"
                 value={cadence}
                 onChange={(e) => setCadence(e.target.value as RateCadence)}
-                className="w-full px-3 py-2.5 text-sm bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-lg"
+                className="w-full px-3 py-2.5 text-sm bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg"
               >
                 <option value="month">Per Month</option>
                 <option value="night">Per Night</option>
+                <option value="sale">Total Purchase</option>
               </select>
             </div>
             <div>
@@ -269,7 +272,7 @@ export function DemandForm({ open, onClose, onPosted }: DemandFormProps) {
                 value={minBudget}
                 onChange={(e) => setMinBudget(e.target.value)}
                 placeholder="Any"
-                className="w-full px-3 py-2.5 text-sm bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-lg"
+                className="w-full px-3 py-2.5 text-sm bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg"
               />
             </div>
             <div>
@@ -286,7 +289,7 @@ export function DemandForm({ open, onClose, onPosted }: DemandFormProps) {
                 value={maxBudget}
                 onChange={(e) => setMaxBudget(e.target.value)}
                 placeholder="Any"
-                className="w-full px-3 py-2.5 text-sm bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-lg"
+                className="w-full px-3 py-2.5 text-sm bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg"
               />
             </div>
           </div>
@@ -305,7 +308,7 @@ export function DemandForm({ open, onClose, onPosted }: DemandFormProps) {
                     className={`px-3 py-1.5 text-xs font-medium rounded-lg border cursor-pointer ${
                       bedrooms === b
                         ? 'bg-[#0B1A30] text-white border-[#0B1A30]'
-                        : 'bg-[#F5F4EE] text-[#0B1A30]/80 border-[#0B1A30]/15'
+                        : 'bg-[#F3F2EC] text-[#0B1A30]/80 border-[#0B1A30]/15'
                     }`}
                   >
                     {b === '' ? 'Any' : b === '3' ? '3+ rooms' : `${b} room${b === '1' ? '' : 's'}`}
@@ -329,7 +332,7 @@ export function DemandForm({ open, onClose, onPosted }: DemandFormProps) {
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="e.g., Need 100 Mbps fiber, inverter backup, morning sun, or home-cooked dinner"
-              className="w-full px-3.5 py-2.5 text-sm bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
+              className="w-full px-3.5 py-2.5 text-sm bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
             />
           </div>
 

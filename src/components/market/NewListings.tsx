@@ -66,7 +66,7 @@ export function NewListings({ listings, onDark = false }: NewListingsProps) {
     >
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-4">
         <div>
-          <p className="text-xs font-medium text-[#0088FF] mb-1">
+          <p className="font-mono text-[11px] font-normal uppercase tracking-[0.16em] text-[#1155CC] mb-1.5">
             Featured Collection
           </p>
           <h2
@@ -77,7 +77,7 @@ export function NewListings({ listings, onDark = false }: NewListingsProps) {
           >
             Handpicked Sikkim stays &amp; spaces
           </h2>
-          <p className={`text-sm mt-1 ${onDark ? 'text-[#FAFAF7]/80' : 'text-[#0B1A30]/70'}`}>
+          <p className={`text-sm mt-1 ${onDark ? 'text-[#FAFAF7]/80' : 'text-[#334155]'}`}>
             Click any card to open full specifications, house rules, host bio, and direct WhatsApp booking.
           </p>
         </div>
@@ -86,7 +86,7 @@ export function NewListings({ listings, onDark = false }: NewListingsProps) {
           <Link
             to={seeAllTo}
             className={`text-sm font-semibold mr-2 whitespace-nowrap ${
-              onDark ? 'text-[#00D2FF] hover:text-white' : 'text-[#0088FF] hover:text-[#0B1A30]'
+              onDark ? 'text-[#00D4FF] hover:text-white' : 'text-[#1155CC] hover:text-[#0B1A30]'
             }`}
           >
             See all
@@ -139,11 +139,11 @@ export function NewListings({ listings, onDark = false }: NewListingsProps) {
               className={`relative py-2.5 text-xs sm:text-sm inline-flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 active
                   ? onDark
-                    ? 'font-semibold text-[#00D2FF]'
-                    : 'font-semibold text-[#0088FF]'
+                    ? 'font-semibold text-[#00D4FF]'
+                    : 'font-semibold text-[#1155CC]'
                   : onDark
                   ? 'font-medium text-[#FAFAF7]/70 hover:text-white'
-                  : 'font-medium text-[#0B1A30]/70 hover:text-[#0B1A30]'
+                  : 'font-medium text-[#334155] hover:text-[#0B1A30]'
               }`}
             >
               <span>{t.label}</span>
@@ -151,11 +151,11 @@ export function NewListings({ listings, onDark = false }: NewListingsProps) {
                 className={`font-mono text-xs tabular-nums ${
                   active
                     ? onDark
-                      ? 'text-[#00D2FF]'
-                      : 'text-[#0088FF]'
+                      ? 'text-[#00D4FF]'
+                      : 'text-[#1155CC]'
                     : onDark
                     ? 'text-[#FAFAF7]/50'
-                    : 'text-[#0B1A30]/50'
+                    : 'text-[#5A687A]'
                 }`}
               >
                 ({t.count})
@@ -166,7 +166,7 @@ export function NewListings({ listings, onDark = false }: NewListingsProps) {
                   transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                   aria-hidden="true"
                   className={`absolute inset-x-0 bottom-0 h-[2px] ${
-                    onDark ? 'bg-[#00D2FF]' : 'bg-[#0088FF]'
+                    onDark ? 'bg-[#00D4FF]' : 'bg-gradient-to-r from-[#00D4FF] via-[#0088FF] to-[#1254E8]'
                   }`}
                 />
               )}

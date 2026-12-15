@@ -87,7 +87,7 @@ export function Sheet({
           />
         )}
 
-        <header className="px-5 py-3.5 sm:py-4 border-b border-[#0B1A30]/10 flex items-center justify-between gap-4 shrink-0">
+        <header className="px-5 py-3.5 sm:py-4 border-b border-[#E4E6E1] flex items-center justify-between gap-4 shrink-0 bg-[#FAFAF7]">
           <h2 className="font-serif text-lg sm:text-xl font-semibold text-[#0B1A30] truncate">
             {title}
           </h2>
@@ -95,18 +95,22 @@ export function Sheet({
             type="button"
             onClick={onClose}
             aria-label={`Close ${title}`}
-            className="w-11 h-11 rounded-full inline-flex items-center justify-center text-[#0B1A30]/70 hover:text-[#0B1A30] hover:bg-[#F5F4EE] transition-colors cursor-pointer shrink-0"
+            className="w-11 h-11 rounded-full inline-flex items-center justify-center text-[#0B1A30]/70 hover:text-[#0B1A30] hover:bg-[#F3F2EC] transition-colors cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </header>
 
-        <div className={`flex-1 overflow-y-auto px-5 py-4 ${!footer ? 'pb-safe' : ''}`}>
+        <div className={`flex-1 overflow-y-auto overscroll-contain px-5 py-5 panel-scrollbar ${!footer ? 'pb-safe' : ''}`}>
           {children}
         </div>
 
         {footer && (
-          <footer className="px-5 py-3.5 pb-safe border-t border-[#0B1A30]/10 bg-[#F5F4EE] shrink-0 sm:rounded-b-2xl">
+          <footer
+            className={`px-5 py-3.5 pb-safe border-t border-[#E4E6E1] shrink-0 ${
+              isRight ? 'bg-[#FAFAF7]' : 'bg-[#F3F2EC] sm:rounded-b-2xl'
+            }`}
+          >
             {footer}
           </footer>
         )}

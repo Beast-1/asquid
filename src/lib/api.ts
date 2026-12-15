@@ -34,6 +34,54 @@ export function formatINR(amount: number): string {
   return `₹${amount.toLocaleString('en-IN')}`;
 }
 
+export function formatListingPrice(
+  rate: number,
+  cadence: PropertyListing['cadence']
+): { amount: string; unit: string } {
+  if (cadence === 'sale') {
+    if (rate >= 10000000) {
+      const cr = (rate / 10000000).toFixed(2).replace(/\.?0+$/, '');
+      return { amount: `₹${cr} Cr`, unit: '' };
+    }
+    if (rate >= 100000) {
+      const lakhs = (rate / 100000).toFixed(1).replace(/\.0$/, '');
+      return { amount: `₹${lakhs}L`, unit: '' };
+    }
+    return { amount: formatINR(rate), unit: '' };
+  }
+  return {
+    amount: formatINR(rate),
+    unit: cadence === 'night' ? '/night' : '/mo',
+  };
+}
+
+export function formatListingRateLine(
+  rate: number,
+  cadence: PropertyListing['cadence']
+): string {
+  const { amount, unit } = formatListingPrice(rate, cadence);
+  return `${amount}${unit}`;
+}
+
+export function isStayListing(p: PropertyListing): boolean {
+  if (p.vertical) return p.vertical === 'stays';
+  return p.category === 'homestay' || p.category === 'workation' || p.category === 'cottage';
+}
+
+export function isMonthlyListing(p: PropertyListing): boolean {
+  if (p.vertical) return p.vertical === 'monthly';
+  return (
+    p.category === 'pg' ||
+    p.category === 'residential' ||
+    (p.category === 'commercial' && p.cadence === 'month')
+  );
+}
+
+export function isSaleListing(p: PropertyListing): boolean {
+  if (p.vertical) return p.vertical === 'sale';
+  return p.category === 'plot' || p.cadence === 'sale';
+}
+
 export function timeAgo(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
   const mins = Math.max(1, Math.floor(diffMs / 60000));
@@ -78,7 +126,7 @@ export async function shareListing(property: PropertyListing): Promise<'shared' 
     try {
       await navigator.share({
         title: `${property.title} — ${property.locality}`,
-        text: `${formatINR(property.rate)}/${property.cadence} on Azure Squid Properties`,
+        text: `${formatListingRateLine(property.rate, property.cadence)} on Azure Squid Properties`,
         url,
       });
       return 'shared';

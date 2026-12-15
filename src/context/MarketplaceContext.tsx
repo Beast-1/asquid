@@ -8,6 +8,8 @@ import {
 import { INITIAL_PROPERTIES } from '../data/sikkimProperties';
 import type { PlaceSummary, PropertyListing } from '../types/property';
 
+export type ListSpaceIntent = 'rental' | 'sale';
+
 interface MarketplaceContextValue {
   properties: PropertyListing[];
   places: PlaceSummary[];
@@ -20,6 +22,10 @@ interface MarketplaceContextValue {
   setMenuOpen: (open: boolean) => void;
   listSpaceOpen: boolean;
   setListSpaceOpen: (open: boolean) => void;
+  listSpaceIntent: ListSpaceIntent;
+  openListSpace: (intent?: ListSpaceIntent) => void;
+  heroIntroCompleted: boolean;
+  markHeroIntroCompleted: () => void;
   whatsappTarget: PropertyListing | null;
   openWhatsAppBooking: (property: PropertyListing) => void;
   closeWhatsAppBooking: () => void;
@@ -35,8 +41,24 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [listSpaceOpen, setListSpaceOpen] = useState(false);
+  const [listSpaceOpen, setListSpaceOpenState] = useState(false);
+  const [listSpaceIntent, setListSpaceIntent] = useState<ListSpaceIntent>('rental');
+  const [heroIntroCompleted, setHeroIntroCompleted] = useState(false);
   const [whatsappTarget, setWhatsappTarget] = useState<PropertyListing | null>(null);
+
+  const setListSpaceOpen = useCallback((open: boolean) => {
+    if (open) setListSpaceIntent('rental');
+    setListSpaceOpenState(open);
+  }, []);
+
+  const openListSpace = useCallback((intent: ListSpaceIntent = 'rental') => {
+    setListSpaceIntent(intent);
+    setListSpaceOpenState(true);
+  }, []);
+
+  const markHeroIntroCompleted = useCallback(() => {
+    setHeroIntroCompleted(true);
+  }, []);
 
   const refreshMarketplace = useCallback(() => {
     setLoading(true);
@@ -79,6 +101,10 @@ export function MarketplaceProvider({ children }: { children: React.ReactNode })
         setMenuOpen,
         listSpaceOpen,
         setListSpaceOpen,
+        listSpaceIntent,
+        openListSpace,
+        heroIntroCompleted,
+        markHeroIntroCompleted,
         whatsappTarget,
         openWhatsAppBooking: (property) => setWhatsappTarget(property),
         closeWhatsAppBooking: () => setWhatsappTarget(null),

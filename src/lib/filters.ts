@@ -3,14 +3,17 @@ import type {
   HimalayanAmenity,
   PropertyCategory,
   PropertyListing,
+  PropertyVertical,
   RateCadence,
   SikkimClusterId,
   SortOption,
 } from '../types/property';
+import { isMonthlyListing, isSaleListing, isStayListing } from './api';
 import { CLUSTER_MAP } from '../data/sikkimLocations';
 
 export const DEFAULT_FILTERS: FilterState = {
   search: '',
+  vertical: 'all',
   category: 'all',
   clusterId: 'all',
   locality: 'all',
@@ -36,12 +39,23 @@ export const NIGHTLY_BUDGET_PRESETS = [
 ];
 
 export const MONTHLY_BUDGET_PRESETS = [
-  { label: 'Under ₹15,000/mo', min: null, max: 15000 },
-  { label: '₹15,000 – ₹30,000/mo', min: 15000, max: 30000 },
-  { label: 'Commercial ₹30k+/mo', min: 30000, max: null },
+  { label: 'PGs Under ₹10,000/mo', min: null, max: 10000 },
+  { label: '₹10,000 – ₹30,000/mo', min: 10000, max: 30000 },
+  { label: 'Studios & Retail ₹30k+/mo', min: 30000, max: null },
+];
+
+export const SALE_BUDGET_PRESETS = [
+  { label: 'Under ₹50L', min: null, max: 5000000 },
+  { label: '₹50L – ₹1 Cr', min: 5000000, max: 10000000 },
+  { label: '₹1 Cr+', min: 10000000, max: null },
 ];
 
 export function filtersFromSearchParams(sp: URLSearchParams): FilterState {
+  const verticalRaw = sp.get('vertical');
+  const vertical: PropertyVertical | 'all' =
+    verticalRaw === 'stays' || verticalRaw === 'monthly' || verticalRaw === 'sale'
+      ? verticalRaw
+      : 'all';
   const category = (sp.get('category') as PropertyCategory | 'all') || 'all';
   const clusterId = (sp.get('cluster') as SikkimClusterId | 'all') || 'all';
   const locality = sp.get('locality') || 'all';
@@ -59,6 +73,7 @@ export function filtersFromSearchParams(sp: URLSearchParams): FilterState {
 
   return {
     search,
+    vertical,
     category,
     clusterId,
     locality,
@@ -75,6 +90,7 @@ export function filtersFromSearchParams(sp: URLSearchParams): FilterState {
 export function searchParamsFromFilters(f: FilterState): URLSearchParams {
   const sp = new URLSearchParams();
   if (f.search.trim()) sp.set('q', f.search.trim());
+  if (f.vertical !== 'all') sp.set('vertical', f.vertical);
   if (f.category !== 'all') sp.set('category', f.category);
   if (f.clusterId !== 'all') sp.set('cluster', f.clusterId);
   if (f.locality !== 'all') sp.set('locality', f.locality);
@@ -90,6 +106,7 @@ export function searchParamsFromFilters(f: FilterState): URLSearchParams {
 
 export function activeFilterCount(f: FilterState): number {
   let n = 0;
+  if (f.vertical !== 'all') n += 1;
   if (f.category !== 'all') n += 1;
   if (f.clusterId !== 'all') n += 1;
   if (f.locality !== 'all') n += 1;
@@ -108,6 +125,9 @@ export function applyClientFilters(
   const query = filters.search.trim().toLowerCase();
 
   const filtered = properties.filter((p) => {
+    if (filters.vertical === 'stays' && !isStayListing(p)) return false;
+    if (filters.vertical === 'monthly' && !isMonthlyListing(p)) return false;
+    if (filters.vertical === 'sale' && !isSaleListing(p)) return false;
     if (filters.category !== 'all' && p.category !== filters.category) return false;
     if (filters.clusterId !== 'all' && p.clusterId !== filters.clusterId) return false;
     if (filters.locality !== 'all' && p.locality !== filters.locality) return false;
@@ -136,6 +156,10 @@ export function applyClientFilters(
         clusterName,
         p.host.name,
         p.host.headline,
+        p.distanceTag ?? '',
+        p.plotSizeLabel ?? '',
+        p.roadAccess ?? '',
+        p.docsStatus ?? '',
         p.description,
       ]
         .join(' ')

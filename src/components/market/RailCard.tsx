@@ -4,17 +4,13 @@ import { motion } from 'motion/react';
 import { ArrowRight, Heart, Mountain, ShieldCheck } from 'lucide-react';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { CLUSTER_MAP } from '../../data/sikkimLocations';
-import { formatINR } from '../../lib/api';
+import { formatListingPrice } from '../../lib/api';
 import { SHORT_CATEGORY_LABELS, type PropertyListing } from '../../types/property';
 
 interface RailCardProps {
   listing: PropertyListing;
 }
 
-/**
- * Clean editorial collection card: leads with photography, price, title,
- * 1-line essentials, and opens full property details on click.
- */
 export function RailCard({ listing }: RailCardProps) {
   const { savedIds, toggleSaved } = useMarketplace();
   const [imgFailed, setImgFailed] = useState(false);
@@ -22,12 +18,21 @@ export function RailCard({ listing }: RailCardProps) {
   const isSaved = savedIds.includes(listing.id);
   const isCertified = listing.trustBadges.includes('Azure Squid Certified');
   const clusterName = CLUSTER_MAP[listing.clusterId]?.name ?? 'Sikkim';
+  const price = formatListingPrice(listing.rate, listing.cadence);
 
-  const quickSpecs = [
-    listing.bedrooms ? `${listing.bedrooms} BHK` : SHORT_CATEGORY_LABELS[listing.category],
-    `${listing.elevationFt.toLocaleString('en-IN')} ft`,
-    listing.fiberSpeedMbps ? `${listing.fiberSpeedMbps} Mbps Fiber` : listing.minimumStay.split('·')[0].trim(),
-  ].join(' · ');
+  const quickSpecs =
+    listing.cadence === 'sale'
+      ? [
+          listing.plotSizeLabel ?? `${listing.areaSqFt ?? 2400} sq ft`,
+          listing.roadAccess ?? `${listing.elevationFt.toLocaleString('en-IN')} ft`,
+        ].join(' · ')
+      : [
+          listing.bedrooms ? `${listing.bedrooms} BHK` : SHORT_CATEGORY_LABELS[listing.category],
+          `${listing.elevationFt.toLocaleString('en-IN')} ft`,
+          listing.fiberSpeedMbps
+            ? `${listing.fiberSpeedMbps} Mbps Fiber`
+            : listing.distanceTag ?? listing.minimumStay.split('·')[0].trim(),
+        ].join(' · ');
 
   return (
     <motion.article
@@ -79,25 +84,29 @@ export function RailCard({ listing }: RailCardProps) {
         className="p-5 flex-1 flex flex-col justify-between gap-3"
       >
         <div className="space-y-1.5">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-xs font-medium text-[#0B1A30]/65 truncate">
-              {listing.locality} · {clusterName}
-            </span>
-            <p className="font-mono text-sm font-semibold tabular-nums text-[#0B1A30] shrink-0">
-              {formatINR(listing.rate)}
-              <span className="font-sans text-[11px] font-normal text-[#0B1A30]/60">
-                /{listing.cadence === 'night' ? 'night' : 'mo'}
-              </span>
-            </p>
-          </div>
+          <p className="text-xs font-medium text-[#334155] leading-snug">
+            <span className="text-[#1155CC] font-semibold">{listing.locality}</span>
+            <span aria-hidden="true"> · </span>
+            <span>{clusterName}</span>
+          </p>
 
-          <h3 className="font-serif text-[17px] font-semibold text-[#0B1A30] group-hover:text-[#0088FF] transition-colors leading-snug line-clamp-1">
+          <h3 className="font-serif text-[17px] font-semibold text-[#0B1A30] group-hover:text-[#1155CC] transition-colors leading-snug line-clamp-1">
             {listing.title}
           </h3>
 
-          <p className="text-xs font-mono tabular-nums text-[#0B1A30]/65 truncate">
-            {quickSpecs}
-          </p>
+          <div className="pt-0.5 flex items-baseline justify-between gap-3">
+            <p className="text-xs font-mono tabular-nums text-[#5A687A] truncate">
+              {quickSpecs}
+            </p>
+            <p className="font-mono text-sm font-semibold tabular-nums text-[#0B1A30] shrink-0">
+              {price.amount}
+              {price.unit && (
+                <span className="font-sans text-[11px] font-normal text-[#5A687A]">
+                  {price.unit}
+                </span>
+              )}
+            </p>
+          </div>
         </div>
 
         <div className="pt-3 border-t border-[#0B1A30]/8 flex items-center justify-between gap-2 text-xs">

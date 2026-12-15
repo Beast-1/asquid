@@ -4,6 +4,7 @@ import { ChevronDown, Info, LayoutGrid, List, Search, SlidersHorizontal, X } fro
 import { FilterPanel, type FilterSection } from '../components/market/FilterPanel';
 import { ListingBlock } from '../components/market/ListingBlock';
 import { Sheet } from '../components/market/Sheet';
+import { ClipReveal } from '../components/motion/LusionPrimitives';
 import { useMarketplace } from '../context/MarketplaceContext';
 import { CLUSTER_MAP } from '../data/sikkimLocations';
 import { formatINR } from '../lib/api';
@@ -69,6 +70,17 @@ export function Explore() {
   };
 
   const appliedChips: { label: string; onClear: () => void }[] = [];
+  if (filters.vertical !== 'all') {
+    appliedChips.push({
+      label:
+        filters.vertical === 'stays'
+          ? 'Stays & Workations'
+          : filters.vertical === 'monthly'
+          ? 'PGs & Monthly Rentals'
+          : 'Plots & Heritage Homes',
+      onClear: () => updateFilters({ vertical: 'all' }),
+    });
+  }
   if (filters.category !== 'all') {
     appliedChips.push({
       label: SHORT_CATEGORY_LABELS[filters.category],
@@ -89,7 +101,12 @@ export function Explore() {
   }
   if (filters.cadence !== 'all') {
     appliedChips.push({
-      label: filters.cadence === 'night' ? 'Nightly stay' : 'Monthly lease',
+      label:
+        filters.cadence === 'night'
+          ? 'Nightly stay'
+          : filters.cadence === 'sale'
+          ? 'Plots & Homes for Sale'
+          : 'Monthly lease / PG',
       onClear: () => updateFilters({ cadence: 'all' }),
     });
   }
@@ -136,6 +153,12 @@ export function Explore() {
   const headingNoun =
     filters.category !== 'all'
       ? CATEGORY_LABELS[filters.category]
+      : filters.vertical === 'stays'
+      ? 'Stays & Workations'
+      : filters.vertical === 'monthly'
+      ? 'PGs & Monthly Rentals'
+      : filters.vertical === 'sale'
+      ? 'Plots & Heritage Homes'
       : 'Mountain Stays & Spaces';
 
   const headingWhere =
@@ -161,7 +184,7 @@ export function Explore() {
           className={`min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 cursor-pointer ${
             activeCount > 0
               ? 'bg-[#0B1A30] text-white border-[#0B1A30]'
-              : 'bg-[#F5F4EE] text-[#0B1A30] border-[#0B1A30]/15'
+              : 'bg-[#F3F2EC] text-[#0B1A30] border-[#0B1A30]/15'
           }`}
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />
@@ -171,7 +194,7 @@ export function Explore() {
         <button
           type="button"
           onClick={() => launchSheet('sort')}
-          className="min-h-[44px] inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-medium bg-[#F5F4EE] text-[#0B1A30] border border-[#0B1A30]/15 whitespace-nowrap shrink-0 cursor-pointer"
+          className="min-h-[44px] inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-medium bg-[#F3F2EC] text-[#0B1A30] border border-[#0B1A30]/15 whitespace-nowrap shrink-0 cursor-pointer"
         >
           <span>{SORT_OPTIONS.find((s) => s.value === filters.sort)?.label ?? 'Sort'}</span>
           <ChevronDown className="w-3.5 h-3.5" />
@@ -183,7 +206,7 @@ export function Explore() {
           className={`min-h-[44px] inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-medium border whitespace-nowrap shrink-0 cursor-pointer ${
             filters.minRate != null || filters.maxRate != null || filters.cadence !== 'all'
               ? 'bg-[#0088FF] text-white border-[#0088FF]'
-              : 'bg-[#F5F4EE] text-[#0B1A30] border-[#0B1A30]/15'
+              : 'bg-[#F3F2EC] text-[#0B1A30] border-[#0B1A30]/15'
           }`}
         >
           <span>Budget &amp; Stay</span>
@@ -197,7 +220,7 @@ export function Explore() {
           className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium border whitespace-nowrap shrink-0 cursor-pointer ${
             filters.certifiedOnly
               ? 'bg-[#1E4D3B] text-white border-[#1E4D3B]'
-              : 'bg-[#F5F4EE] text-[#0B1A30] border-[#0B1A30]/15'
+              : 'bg-[#F3F2EC] text-[#0B1A30] border-[#0B1A30]/15'
           }`}
         >
           Certified
@@ -206,9 +229,9 @@ export function Explore() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-          {/* Desktop 99acres-style sticky accordion side filter rail */}
-          <aside className="hidden lg:block lg:col-span-4 xl:col-span-3 sticky top-24 bg-[#F5F4EE] border border-[#0B1A30]/12 rounded-xl p-5">
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#0B1A30]/10">
+          {/* Desktop independently scrolling sticky side filter rail */}
+          <aside className="hidden lg:flex lg:flex-col lg:col-span-4 xl:col-span-3 lg:sticky lg:top-[88px] lg:max-h-[calc(100vh-6.5rem)] bg-[#F3F2EC] border border-[#E4E6E1] rounded-xl overflow-hidden">
+            <div className="shrink-0 flex items-center justify-between gap-2 px-5 pt-4 pb-3 border-b border-[#E4E6E1] bg-[#F3F2EC]">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-[#0088FF]" />
                 <h2 className="font-serif text-lg font-semibold text-[#0B1A30]">Filters</h2>
@@ -217,22 +240,24 @@ export function Explore() {
                 <button
                   type="button"
                   onClick={resetAll}
-                  className="text-xs font-semibold text-[#0088FF] hover:text-[#0B1A30] cursor-pointer"
+                  className="text-xs font-semibold text-[#1155CC] hover:text-[#0B1A30] cursor-pointer"
                 >
                   Clear all ({activeCount})
                 </button>
               )}
             </div>
 
-            <FilterPanel value={filters} onChange={updateFilters} />
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 pb-5 panel-scrollbar">
+              <FilterPanel value={filters} onChange={updateFilters} />
+            </div>
           </aside>
 
           {/* Main Results Column */}
           <div className="lg:col-span-8 xl:col-span-9 space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[#0B1A30]/10">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-[#E4E6E1]">
               <div className="space-y-1">
-                <nav aria-label="Breadcrumb" className="text-xs text-[#0B1A30]/60 flex items-center gap-1.5">
-                  <Link to="/" className="hover:text-[#0088FF]">
+                <nav aria-label="Breadcrumb" className="text-xs text-[#5A687A] flex items-center gap-1.5">
+                  <Link to="/" className="hover:text-[#1155CC]">
                     Home
                   </Link>
                   <span>/</span>
@@ -260,7 +285,7 @@ export function Explore() {
                     onChange={(e) => updateFilters({ search: e.target.value })}
                     placeholder="Filter town or host..."
                     aria-label="Filter results by keyword"
-                    className="w-full sm:w-52 min-h-[44px] sm:min-h-0 pl-9 pr-3 py-2 text-base sm:text-xs bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-xl sm:rounded-lg text-[#0B1A30] focus:outline-none focus:border-[#0088FF]"
+                    className="w-full sm:w-52 min-h-[44px] sm:min-h-0 pl-9 pr-3 py-2 text-base sm:text-xs bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-xl sm:rounded-lg text-[#0B1A30] focus:outline-none focus:border-[#0088FF]"
                   />
                 </div>
 
@@ -268,7 +293,7 @@ export function Explore() {
                   value={filters.sort}
                   onChange={(e) => updateFilters({ sort: e.target.value as SortOption })}
                   aria-label="Sort results"
-                  className="hidden sm:block px-3 py-2 text-xs font-medium bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-lg text-[#0B1A30] cursor-pointer"
+                  className="hidden sm:block px-3 py-2 text-xs font-medium bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg text-[#0B1A30] cursor-pointer"
                 >
                   {SORT_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -280,7 +305,7 @@ export function Explore() {
                 <div
                   role="group"
                   aria-label="Card layout"
-                  className="hidden md:flex items-center p-0.5 bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-lg"
+                  className="hidden md:flex items-center p-0.5 bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg"
                 >
                   <button
                     type="button"
@@ -321,7 +346,7 @@ export function Explore() {
                     key={chip.label}
                     type="button"
                     onClick={chip.onClear}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#F5F4EE] border border-[#0B1A30]/15 text-[#0B1A30] hover:border-[#0088FF] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#F3F2EC] border border-[#0B1A30]/15 text-[#0B1A30] hover:border-[#0088FF] cursor-pointer"
                   >
                     <span>{chip.label}</span>
                     <X className="w-3 h-3 text-[#0B1A30]/55" />
@@ -330,7 +355,7 @@ export function Explore() {
                 <button
                   type="button"
                   onClick={resetAll}
-                  className="text-xs font-semibold text-[#0088FF] hover:text-[#0B1A30] ml-1 cursor-pointer"
+                  className="text-xs font-semibold text-[#1155CC] hover:text-[#0B1A30] ml-1 cursor-pointer"
                 >
                   Reset all
                 </button>
@@ -338,7 +363,7 @@ export function Explore() {
             )}
 
             {activeCluster?.permitRequired && activeCluster.permitSummary && (
-              <div className="flex items-start gap-3 p-4 rounded-xl bg-[#F5F4EE] border border-[#0B1A30]/12 text-xs text-[#0B1A30]/85 leading-relaxed">
+              <div className="flex items-start gap-3 p-4 rounded-xl bg-[#F3F2EC] border border-[#0B1A30]/12 text-xs text-[#0B1A30]/85 leading-relaxed">
                 <Info className="w-4 h-4 text-[#0088FF] shrink-0 mt-0.5" />
                 <div>
                   <strong className="text-[#0B1A30]">North Sikkim Permit Note: </strong>
@@ -356,16 +381,17 @@ export function Explore() {
                 }
               >
                 {shown.map((listing, index) => (
-                  <ListingBlock
-                    key={listing.id}
-                    listing={listing}
-                    layout={viewMode}
-                    eager={index < 2}
-                  />
+                  <ClipReveal key={listing.id} delay={(index % 2) * 0.05}>
+                    <ListingBlock
+                      listing={listing}
+                      layout={viewMode}
+                      eager={index < 2}
+                    />
+                  </ClipReveal>
                 ))}
               </div>
             ) : (
-              <div className="bg-[#F5F4EE] border border-[#0B1A30]/12 rounded-xl p-10 text-center space-y-3">
+              <div className="bg-[#F3F2EC] border border-[#0B1A30]/12 rounded-xl p-10 text-center space-y-3">
                 <h2 className="font-serif text-xl font-semibold text-[#0B1A30]">
                   No spaces match those exact mountain filters yet
                 </h2>
@@ -402,7 +428,7 @@ export function Explore() {
                 <button
                   type="button"
                   onClick={() => setVisibleCount((v) => v + PAGE_SIZE)}
-                  className="px-5 py-2.5 text-sm font-semibold text-[#0B1A30] bg-[#F5F4EE] border border-[#0B1A30]/15 hover:border-[#0088FF] rounded-lg transition-colors cursor-pointer"
+                  className="px-5 py-2.5 text-sm font-semibold text-[#0B1A30] bg-[#F3F2EC] border border-[#0B1A30]/15 hover:border-[#0088FF] rounded-lg transition-colors cursor-pointer"
                 >
                   Show {Math.min(PAGE_SIZE, results.length - visibleCount)} more of{' '}
                   {results.length - visibleCount} remaining
@@ -463,7 +489,7 @@ export function Explore() {
                 className={`w-full py-3.5 px-3 text-left text-sm font-medium rounded-lg flex items-center justify-between cursor-pointer ${
                   filters.sort === opt.value
                     ? 'bg-[#0088FF]/10 text-[#0B1A30] font-semibold'
-                    : 'text-[#0B1A30]/80 hover:bg-[#F5F4EE]'
+                    : 'text-[#0B1A30]/80 hover:bg-[#F3F2EC]'
                 }`}
               >
                 <span>{opt.label}</span>

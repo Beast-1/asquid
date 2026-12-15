@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { CheckCircle2, ExternalLink, MessageCircle, ShieldCheck } from 'lucide-react';
 import { Sheet } from './Sheet';
 import { useMarketplace } from '../../context/MarketplaceContext';
-import { apiLogWhatsAppInquiry, formatINR, whatsappDeepLink } from '../../lib/api';
+import { apiLogWhatsAppInquiry, formatINR, formatListingRateLine, whatsappDeepLink } from '../../lib/api';
 import type { WhatsAppInquiryPayload } from '../../types/property';
 
 export function WhatsAppBookingSheet() {
@@ -24,11 +24,21 @@ export function WhatsAppBookingSheet() {
     setPreparedUrl('');
     setError('');
     setInquiryType(
-      whatsappTarget.cadence === 'night'
+      whatsappTarget.cadence === 'sale'
+        ? 'Plot / Home Valuation & Visit'
+        : whatsappTarget.cadence === 'night'
         ? 'Book Stay Dates'
+        : whatsappTarget.category === 'pg'
+        ? 'Monthly / PG Inquiry'
         : 'Monthly / Commercial Inquiry'
     );
-    setDurationLabel(whatsappTarget.cadence === 'night' ? '3 nights' : '1 month');
+    setDurationLabel(
+      whatsappTarget.cadence === 'sale'
+        ? 'Site visit & title check'
+        : whatsappTarget.cadence === 'night'
+        ? '3 nights'
+        : '3 months'
+    );
   }, [whatsappTarget]);
 
   if (!whatsappTarget) return null;
@@ -44,7 +54,7 @@ export function WhatsAppBookingSheet() {
       checkInDate ? `• Preferred Start / Check-in: ${checkInDate}` : null,
       durationLabel ? `• Duration: ${durationLabel}` : null,
       `• Guests / Team Size: ${guestsCount}`,
-      `• Listed Rate: ${formatINR(listing.rate)}/${listing.cadence} (${listing.depositNote})`,
+      `• Listed Guide Rate: ${formatListingRateLine(listing.rate, listing.cadence)} (${listing.depositNote})`,
       notes.trim() ? `• Notes: ${notes.trim()}` : null,
       '',
       'Please let me know availability and next steps for booking.',
@@ -82,7 +92,7 @@ export function WhatsAppBookingSheet() {
 
   const quickDirectUrl = whatsappDeepLink(
     listing.host.whatsappNumber,
-    `Hello ${listing.host.name}, I saw "${listing.title}" in ${listing.locality} on Azure Squid Properties (${formatINR(listing.rate)}/${listing.cadence}) and would like to inquire.`
+    `Hello ${listing.host.name}, I saw "${listing.title}" in ${listing.locality} on Azure Squid Properties (${formatListingRateLine(listing.rate, listing.cadence)}) and would like to inquire.`
   );
 
   return (
@@ -94,7 +104,7 @@ export function WhatsAppBookingSheet() {
     >
       <div className="space-y-5">
         {/* Host & Transparent Pricing Summary */}
-        <div className="p-4 rounded-xl bg-[#F5F4EE] border border-[#0B1A30]/10 space-y-2.5">
+        <div className="p-4 rounded-xl bg-[#F3F2EC] border border-[#0B1A30]/10 space-y-2.5">
           <div className="flex items-start justify-between gap-3">
             <div>
               <h3 className="font-serif text-base font-semibold text-[#0B1A30]">
@@ -106,10 +116,12 @@ export function WhatsAppBookingSheet() {
             </div>
             <div className="text-right shrink-0">
               <p className="font-mono text-sm font-semibold tabular-nums text-[#0B1A30]">
-                {formatINR(listing.rate)}/{listing.cadence}
+                {formatListingRateLine(listing.rate, listing.cadence)}
               </p>
               <p className="text-[11px] text-[#0B1A30]/65">
-                {listing.securityDeposit > 0
+                {listing.cadence === 'sale'
+                  ? listing.docsStatus ?? 'Verified Docs'
+                  : listing.securityDeposit > 0
                   ? `${formatINR(listing.securityDeposit)} deposit`
                   : 'Zero deposit'}
               </p>
@@ -126,7 +138,7 @@ export function WhatsAppBookingSheet() {
         </div>
 
         {preparedUrl ? (
-          <div className="p-5 rounded-xl bg-[#F5F4EE] border border-[#1FA855]/35 space-y-4">
+          <div className="p-5 rounded-xl bg-[#F3F2EC] border border-[#1FA855]/35 space-y-4">
             <div className="flex items-start gap-3">
               <CheckCircle2 className="w-5 h-5 text-[#1FA855] shrink-0 mt-0.5" />
               <div>
@@ -169,12 +181,13 @@ export function WhatsAppBookingSheet() {
               <label className="block text-xs font-semibold text-[#0B1A30]/80 mb-2">
                 What would you like to do?
               </label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {(
                   [
                     'Book Stay Dates',
                     'Schedule Property Visit',
-                    'Monthly / Commercial Inquiry',
+                    'Monthly / PG Inquiry',
+                    'Plot / Home Valuation & Visit',
                   ] as const
                 ).map((mode) => (
                   <button
@@ -184,7 +197,7 @@ export function WhatsAppBookingSheet() {
                     className={`px-3 py-2 text-xs font-medium rounded-lg border text-center transition-colors cursor-pointer ${
                       inquiryType === mode
                         ? 'bg-[#0B1A30] text-white border-[#0B1A30]'
-                        : 'bg-[#F5F4EE] text-[#0B1A30]/80 border-[#0B1A30]/12 hover:border-[#0088FF]'
+                        : 'bg-[#F3F2EC] text-[#0B1A30]/80 border-[#0B1A30]/12 hover:border-[#0088FF]'
                     }`}
                   >
                     {mode}
@@ -208,7 +221,7 @@ export function WhatsAppBookingSheet() {
                   value={guestName}
                   onChange={(e) => setGuestName(e.target.value)}
                   placeholder="e.g., Rohan Sharma"
-                  className="w-full px-3.5 py-2.5 text-sm bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
                 />
               </div>
 
@@ -225,7 +238,7 @@ export function WhatsAppBookingSheet() {
                   value={guestWhatsapp}
                   onChange={(e) => setGuestWhatsapp(e.target.value)}
                   placeholder="10-digit mobile number"
-                  className="w-full px-3.5 py-2.5 text-sm bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
                 />
               </div>
 
@@ -241,7 +254,7 @@ export function WhatsAppBookingSheet() {
                   type="date"
                   value={checkInDate}
                   onChange={(e) => setCheckInDate(e.target.value)}
-                  className="w-full px-3.5 py-2.5 text-sm bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
                 />
               </div>
 
@@ -258,7 +271,7 @@ export function WhatsAppBookingSheet() {
                   value={durationLabel}
                   onChange={(e) => setDurationLabel(e.target.value)}
                   placeholder="e.g., 5 nights or 3 months"
-                  className="w-full px-3.5 py-2.5 text-sm bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
                 />
               </div>
             </div>
@@ -274,7 +287,7 @@ export function WhatsAppBookingSheet() {
                 id="wa-guests"
                 value={guestsCount}
                 onChange={(e) => setGuestsCount(Number(e.target.value))}
-                className="w-full px-3.5 py-2.5 text-sm bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
+                className="w-full px-3.5 py-2.5 text-sm bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
               >
                 {[1, 2, 3, 4, 5, 6].map((n) => (
                   <option key={n} value={n}>
@@ -297,7 +310,7 @@ export function WhatsAppBookingSheet() {
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Ask about fiber upload speeds, dinner meals, North Sikkim permits, or cab pickup..."
-                className="w-full px-3.5 py-2.5 text-sm bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
+                className="w-full px-3.5 py-2.5 text-sm bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
               />
             </div>
 
@@ -321,7 +334,7 @@ export function WhatsAppBookingSheet() {
                 href={quickDirectUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-3 text-xs font-semibold text-[#0B1A30] bg-[#F5F4EE] border border-[#0B1A30]/15 hover:border-[#1FA855] rounded-lg transition-colors whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-3 text-xs font-semibold text-[#0B1A30] bg-[#F3F2EC] border border-[#0B1A30]/15 hover:border-[#1FA855] rounded-lg transition-colors whitespace-nowrap"
               >
                 <span>Quick Chat</span>
                 <ExternalLink className="w-3.5 h-3.5" />

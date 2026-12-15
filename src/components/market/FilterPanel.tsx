@@ -1,7 +1,11 @@
 import { useId, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { SIKKIM_CLUSTERS } from '../../data/sikkimLocations';
-import { MONTHLY_BUDGET_PRESETS, NIGHTLY_BUDGET_PRESETS } from '../../lib/filters';
+import {
+  MONTHLY_BUDGET_PRESETS,
+  NIGHTLY_BUDGET_PRESETS,
+  SALE_BUDGET_PRESETS,
+} from '../../lib/filters';
 import {
   ALL_HIMALAYAN_AMENITIES,
   SHORT_CATEGORY_LABELS,
@@ -42,8 +46,10 @@ const CATEGORIES: (PropertyCategory | 'all')[] = [
   'homestay',
   'workation',
   'cottage',
-  'commercial',
+  'pg',
   'residential',
+  'plot',
+  'commercial',
 ];
 
 function AccordionGroup({
@@ -91,7 +97,11 @@ export function FilterPanel({
       : SIKKIM_CLUSTERS.find((c) => c.id === value.clusterId) ?? null;
 
   const presets =
-    value.cadence === 'night' ? NIGHTLY_BUDGET_PRESETS : MONTHLY_BUDGET_PRESETS;
+    value.cadence === 'night'
+      ? NIGHTLY_BUDGET_PRESETS
+      : value.cadence === 'sale'
+      ? SALE_BUDGET_PRESETS
+      : MONTHLY_BUDGET_PRESETS;
 
   const toggleAmenity = (amenity: HimalayanAmenity) => {
     const exists = value.amenities.includes(amenity);
@@ -209,7 +219,7 @@ export function FilterPanel({
             </select>
 
             {activeCluster && (
-              <ul className="space-y-1 max-h-48 overflow-y-auto pr-1">
+              <ul className="space-y-1 pt-1">
                 {activeCluster.localities.map((loc) => {
                   const checked = value.locality === loc;
                   return (
@@ -233,13 +243,14 @@ export function FilterPanel({
       )}
 
       {sections.includes('cadence') && (
-        <AccordionGroup title="Stay Cadence">
-          <div className="inline-flex p-1 bg-[#FAFAF7] border border-[#0B1A30]/15 rounded-lg">
+        <AccordionGroup title="Listing Type">
+          <div className="inline-flex flex-wrap p-1 bg-[#FAFAF7] border border-[#0B1A30]/15 rounded-lg gap-0.5">
             {(
               [
                 { key: 'all', label: 'All' },
                 { key: 'night', label: 'Nightly' },
                 { key: 'month', label: 'Monthly' },
+                { key: 'sale', label: 'For Sale' },
               ] as { key: RateCadence | 'all'; label: string }[]
             ).map((opt) => (
               <button
@@ -259,8 +270,8 @@ export function FilterPanel({
         </AccordionGroup>
       )}
 
-      {sections.includes('beds') && value.category !== 'commercial' && (
-        <AccordionGroup title="Bedrooms" defaultOpen={false}>
+      {sections.includes('beds') && value.category !== 'commercial' && value.category !== 'plot' && (
+        <AccordionGroup title="Bedrooms">
           <div className="flex flex-wrap gap-1.5">
             {['', '1', '2', '3'].map((b) => (
               <button

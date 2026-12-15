@@ -36,8 +36,16 @@ function loadStore(): LocalD1Store {
   try {
     const raw = fs.readFileSync(DB_FILE, 'utf8');
     const parsed = JSON.parse(raw) as Partial<LocalD1Store>;
+    const existingListings = parsed.listings && parsed.listings.length > 0 ? parsed.listings : [];
+    const byId = new Map(existingListings.map((item) => [item.id, item]));
+    const mergedListings: PropertyListing[] = INITIAL_PROPERTIES.map((seed) => byId.get(seed.id) ?? seed);
+    for (const item of existingListings) {
+      if (!INITIAL_PROPERTIES.some((seed) => seed.id === item.id)) {
+        mergedListings.push(item);
+      }
+    }
     return {
-      listings: parsed.listings && parsed.listings.length > 0 ? parsed.listings : INITIAL_PROPERTIES,
+      listings: mergedListings,
       demands: parsed.demands && parsed.demands.length > 0 ? parsed.demands : INITIAL_DEMANDS,
       inquiries: parsed.inquiries ?? [],
       savedBySession: parsed.savedBySession ?? {},
@@ -90,6 +98,10 @@ async function startServer() {
           item.locality,
           item.subLocality ?? '',
           item.host.name,
+          item.distanceTag ?? '',
+          item.plotSizeLabel ?? '',
+          item.roadAccess ?? '',
+          item.docsStatus ?? '',
           item.description,
         ]
           .join(' ')
@@ -171,7 +183,7 @@ async function startServer() {
       place: String(body.place).trim().slice(0, 80),
       minBudget: body.minBudget != null ? Number(body.minBudget) : null,
       maxBudget: body.maxBudget != null ? Number(body.maxBudget) : null,
-      cadence: body.cadence === 'night' ? 'night' : 'month',
+      cadence: body.cadence === 'night' ? 'night' : body.cadence === 'sale' ? 'sale' : 'month',
       bedrooms: body.bedrooms != null ? Number(body.bedrooms) : null,
       note: String(body.note || '').trim().slice(0, 320),
       status: 'open',

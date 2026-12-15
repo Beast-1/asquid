@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Info, MapPin, Mountain, Navigation } from 'lucide-react';
+import { ClipReveal } from '../components/motion/LusionPrimitives';
 import { SIKKIM_CLUSTERS } from '../data/sikkimLocations';
 import { useMarketplace } from '../context/MarketplaceContext';
 
@@ -17,38 +18,38 @@ export function LocationsPage() {
     <main className="min-h-screen bg-[#FAFAF7] py-10 pb-20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <div className="max-w-2xl space-y-2">
-          <p className="text-xs font-medium text-[#0088FF]">
+          <p className="font-mono text-[11px] font-normal uppercase tracking-[0.16em] text-[#1155CC]">
             Sikkim &amp; Darjeeling Regional Corridors
           </p>
           <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#0B1A30]">
             Valleys, transit hubs &amp; North Sikkim permits
           </h1>
-          <p className="text-sm text-[#0B1A30]/75 leading-relaxed">
+          <p className="text-sm text-[#334155] leading-relaxed">
             Every region of Sikkim carries its own altitude, winter warmth, internet reliability, and travel access. Explore each cluster below or jump straight into active verified listings.
           </p>
         </div>
 
         <div className="space-y-6">
-          {SIKKIM_CLUSTERS.map((cluster) => {
+          {SIKKIM_CLUSTERS.map((cluster, idx) => {
             const count = properties.filter((p) => p.clusterId === cluster.id).length;
             return (
-              <section
-                key={cluster.id}
-                className="bg-[#F5F4EE] border border-[#0B1A30]/12 rounded-xl p-6 space-y-5"
-              >
+              <ClipReveal key={cluster.id} delay={idx * 0.04}>
+                <section
+                  className="bg-[#F3F2EC] border border-[#E4E6E1] rounded-xl p-6 space-y-5"
+                >
                 <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
                   <div className="space-y-1.5">
                     <div className="flex flex-wrap items-center gap-3">
                       <h2 className="font-serif text-2xl font-semibold text-[#0B1A30]">
                         {cluster.name}
                       </h2>
-                      <span className="text-xs font-mono tabular-nums text-[#0088FF] font-medium">
+                      <span className="text-xs font-mono tabular-nums text-[#1155CC] font-normal">
                         {cluster.elevationRange} · {count} active{' '}
                         {count === 1 ? 'listing' : 'listings'}
                       </span>
                     </div>
-                    <p className="text-sm text-[#0B1A30]/75">{cluster.tagline}</p>
-                    <p className="text-xs text-[#0B1A30]/65 flex items-center gap-1.5">
+                    <p className="text-sm text-[#334155]">{cluster.tagline}</p>
+                    <p className="text-xs text-[#5A687A] flex items-center gap-1.5">
                       <Navigation className="w-3.5 h-3.5 text-[#0088FF]" />
                       <span>{cluster.transitGateway}</span>
                     </p>
@@ -90,7 +91,8 @@ export function LocationsPage() {
                     </div>
                   </div>
                 )}
-              </section>
+                </section>
+              </ClipReveal>
             );
           })}
         </div>

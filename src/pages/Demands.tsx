@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { DemandCard } from '../components/market/DemandCard';
 import { DemandForm } from '../components/market/DemandForm';
+import { ClipReveal } from '../components/motion/LusionPrimitives';
 import { apiGetDemands, apiUpdateDemandStatus, getSessionKey } from '../lib/api';
 import {
   SHORT_CATEGORY_LABELS,
@@ -13,8 +14,10 @@ const TABS: { key: PropertyCategory | 'all'; label: string }[] = [
   { key: 'homestay', label: SHORT_CATEGORY_LABELS.homestay },
   { key: 'workation', label: SHORT_CATEGORY_LABELS.workation },
   { key: 'cottage', label: SHORT_CATEGORY_LABELS.cottage },
-  { key: 'commercial', label: SHORT_CATEGORY_LABELS.commercial },
+  { key: 'pg', label: SHORT_CATEGORY_LABELS.pg },
   { key: 'residential', label: SHORT_CATEGORY_LABELS.residential },
+  { key: 'plot', label: SHORT_CATEGORY_LABELS.plot },
+  { key: 'commercial', label: SHORT_CATEGORY_LABELS.commercial },
 ];
 
 export function Demands() {
@@ -48,27 +51,31 @@ export function Demands() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <p className="text-xs font-medium text-[#0088FF] mb-1">
+            <p className="font-mono text-[11px] font-normal uppercase tracking-[0.16em] text-[#1155CC] mb-1.5">
               Sikkim &amp; Darjeeling Community Board
             </p>
             <h1 className="font-serif text-3xl sm:text-4xl font-semibold text-[#0B1A30]">
               Demand board
             </h1>
-            <p className="text-sm text-[#0B1A30]/75 mt-1 max-w-2xl">
+            <p className="text-sm text-[#334155] mt-1 max-w-2xl">
               Post what kind of room, cottage, workation desk, or cafe space you need—local hosts reply directly via WhatsApp.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setFormOpen(true)}
-            className="px-5 py-2.5 text-sm font-semibold text-white bg-[#0088FF] hover:bg-[#0070D6] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            style={{
+              backgroundImage:
+                'linear-gradient(135deg, #00D4FF 0%, #0088FF 48%, #1254E8 100%)',
+            }}
+            className="px-5 py-2.5 text-sm font-semibold text-white hover:brightness-105 rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
           >
             Post what you need
           </button>
         </div>
 
         {mine.length > 0 && (
-          <section className="bg-[#F5F4EE] border border-[#0B1A30]/12 rounded-xl p-5 space-y-3">
+          <section className="bg-[#F3F2EC] border border-[#0B1A30]/12 rounded-xl p-5 space-y-3">
             <h2 className="font-serif text-base font-semibold text-[#0B1A30]">
               Your open requirements
             </h2>
@@ -127,7 +134,7 @@ export function Demands() {
                 className={`min-h-[44px] px-4 py-2 text-xs font-medium rounded-xl border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   active
                     ? 'bg-[#0B1A30] text-white border-[#0B1A30]'
-                    : 'bg-[#F5F4EE] text-[#0B1A30]/80 border-[#0B1A30]/12 hover:border-[#0088FF]'
+                    : 'bg-[#F3F2EC] text-[#0B1A30]/80 border-[#0B1A30]/12 hover:border-[#0088FF]'
                 }`}
               >
                 {t.label}
@@ -137,25 +144,31 @@ export function Demands() {
         </div>
 
         {loading ? (
-          <div className="h-44 rounded-xl bg-[#F5F4EE] animate-pulse" />
+          <div className="h-44 rounded-xl bg-[#F3F2EC] animate-pulse" />
         ) : items.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {items.map((d) => (
-              <DemandCard key={d.id} demand={d} />
+            {items.map((d, idx) => (
+              <ClipReveal key={d.id} delay={(idx % 3) * 0.05}>
+                <DemandCard demand={d} />
+              </ClipReveal>
             ))}
           </div>
         ) : (
-          <div className="bg-[#F5F4EE] border border-[#0B1A30]/12 rounded-xl p-10 text-center space-y-3">
+          <div className="bg-[#F3F2EC] border border-[#E4E6E1] rounded-xl p-10 text-center space-y-3">
             <h2 className="font-serif text-xl font-semibold text-[#0B1A30]">
               No open requests in this category yet
             </h2>
-            <p className="text-sm text-[#0B1A30]/70">
+            <p className="text-sm text-[#334155]">
               Tell local Sikkim hosts what you are looking for and receive direct WhatsApp replies.
             </p>
             <button
               type="button"
               onClick={() => setFormOpen(true)}
-              className="px-4 py-2 text-xs font-semibold text-white bg-[#0088FF] rounded-lg cursor-pointer"
+              style={{
+                backgroundImage:
+                  'linear-gradient(135deg, #00D4FF 0%, #0088FF 48%, #1254E8 100%)',
+              }}
+              className="px-4 py-2 text-xs font-semibold text-white rounded-lg cursor-pointer hover:brightness-105 transition-all"
             >
               Post what you need
             </button>

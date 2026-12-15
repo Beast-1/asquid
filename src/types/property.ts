@@ -2,8 +2,12 @@ export type PropertyCategory =
   | 'homestay'
   | 'workation'
   | 'cottage'
-  | 'commercial'
-  | 'residential';
+  | 'pg'
+  | 'residential'
+  | 'plot'
+  | 'commercial';
+
+export type PropertyVertical = 'stays' | 'monthly' | 'sale';
 
 export type SikkimClusterId =
   | 'east-sikkim'
@@ -25,7 +29,7 @@ export type TrustBadge =
   | 'Azure Squid Certified'
   | 'Community Homestay';
 
-export type RateCadence = 'night' | 'month';
+export type RateCadence = 'night' | 'month' | 'sale';
 
 export interface HostProfile {
   name: string;
@@ -45,6 +49,7 @@ export interface PropertyListing {
   title: string;
   subtitle: string;
   category: PropertyCategory;
+  vertical?: PropertyVertical;
   clusterId: SikkimClusterId;
   locality: string;
   subLocality?: string;
@@ -57,6 +62,13 @@ export interface PropertyListing {
   capacityLabel: string;
   bedrooms?: number;
   areaSqFt?: number;
+  distanceTag?: string;
+  mealsIncluded?: boolean;
+  zeroBrokerage?: boolean;
+  plotSizeLabel?: string;
+  roadAccess?: string;
+  docsStatus?: string;
+  renovationPotential?: boolean;
   imageUrl: string;
   secondaryImages: string[];
   amenities: HimalayanAmenity[];
@@ -106,7 +118,12 @@ export interface WhatsAppInquiryPayload {
   listingId: string;
   guestName: string;
   guestWhatsapp: string;
-  inquiryType: 'Book Stay Dates' | 'Schedule Property Visit' | 'Monthly / Commercial Inquiry';
+  inquiryType:
+    | 'Book Stay Dates'
+    | 'Schedule Property Visit'
+    | 'Monthly / PG Inquiry'
+    | 'Plot / Home Valuation & Visit'
+    | 'Monthly / Commercial Inquiry';
   checkInDate: string;
   durationLabel: string;
   guestsCount: number;
@@ -130,6 +147,7 @@ export type SortOption = 'featured' | 'price_asc' | 'price_desc' | 'newest';
 
 export interface FilterState {
   search: string;
+  vertical: PropertyVertical | 'all';
   category: PropertyCategory | 'all';
   clusterId: SikkimClusterId | 'all';
   locality: string;
@@ -146,24 +164,30 @@ export const CATEGORY_LABELS: Record<PropertyCategory, string> = {
   homestay: 'Mountain Homestays & Lodges',
   workation: 'Workation Rooms & Nomad Retreats',
   cottage: 'Traditional Cottages & Farmhouses',
+  pg: 'Verified PGs & Student Rooms',
+  residential: 'Long-Term Flats & Residences',
+  plot: 'Land, Plots & Heritage Homes',
   commercial: 'Commercial Spaces & Cafes',
-  residential: 'Residential Houses & Rooms',
 };
 
 export const SHORT_CATEGORY_LABELS: Record<PropertyCategory, string> = {
   homestay: 'Homestays & Lodges',
   workation: 'Workation Retreats',
-  cottage: 'Cottages & Farmhouses',
+  cottage: 'Cottages & Cabins',
+  pg: 'PGs & Rooms',
+  residential: 'Long-Term Flats',
+  plot: 'Plots & Heritage Homes',
   commercial: 'Commercial & Cafes',
-  residential: 'Residential Rentals',
 };
 
 export const CATEGORY_SUBTITLES: Record<PropertyCategory, string> = {
   homestay: 'Curated community stays',
   workation: 'High-speed fiber & desks',
   cottage: 'Wooden & stone retreats',
+  pg: 'Zero-brokerage monthly rooms',
+  residential: 'Clear-deposit family flats',
+  plot: 'Verified docs & restoration homes',
   commercial: 'Retail & cafe spaces',
-  residential: 'Long-term local homes',
 };
 
 export const ALL_HIMALAYAN_AMENITIES: HimalayanAmenity[] = [

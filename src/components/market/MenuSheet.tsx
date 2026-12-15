@@ -1,96 +1,205 @@
 import { Link } from 'react-router-dom';
+import { MessageCircle } from 'lucide-react';
 import { Sheet } from './Sheet';
 import { useMarketplace } from '../../context/MarketplaceContext';
-import { CATEGORY_LABELS, type PropertyCategory } from '../../types/property';
+import {
+  AZURE_SQUID_CONCIERGE_WHATSAPP,
+  isMonthlyListing,
+  isSaleListing,
+  isStayListing,
+  whatsappDeepLink,
+} from '../../lib/api';
+
+function formatCount(count: number): string {
+  return String(count).padStart(2, '0');
+}
+
+const QUICK_LOCATIONS = [
+  { label: 'Gangtok', to: '/explore?q=Gangtok' },
+  { label: 'Pelling', to: '/explore?locality=Pelling' },
+  { label: 'Darjeeling', to: '/explore?locality=Darjeeling' },
+  { label: 'Siliguri', to: '/explore?cluster=foothills-transit' },
+  { label: 'All Regions', to: '/locations' },
+];
 
 export function MenuSheet() {
-  const { menuOpen, setMenuOpen, setListSpaceOpen, savedIds } = useMarketplace();
+  const { menuOpen, setMenuOpen, openListSpace, properties } = useMarketplace();
   const close = () => setMenuOpen(false);
 
+  const staysCount = properties.filter(isStayListing).length;
+  const monthlyCount = properties.filter(isMonthlyListing).length;
+  const saleCount = properties.filter(isSaleListing).length;
+  const totalCount = properties.length;
+
+  const categories = [
+    {
+      label: 'Stays & Workations',
+      subtitle: 'Boutique cottages, homestays, fiber-ready floors',
+      count: formatCount(staysCount),
+      to: '/explore?vertical=stays',
+    },
+    {
+      label: 'PGs & Monthly Rentals',
+      subtitle: 'Verified rooms & long-term flats',
+      count: formatCount(monthlyCount),
+      to: '/explore?vertical=monthly',
+    },
+    {
+      label: 'Plots & Heritage Homes',
+      subtitle: 'Land & older homes for sale',
+      count: formatCount(saleCount),
+      to: '/explore?vertical=sale',
+    },
+    {
+      label: 'Full Property Index',
+      subtitle: 'All verified listings in one filterable view',
+      count: formatCount(totalCount),
+      to: '/explore',
+    },
+  ];
+
+  const conciergeHref = whatsappDeepLink(
+    AZURE_SQUID_CONCIERGE_WHATSAPP,
+    'Hello Azure Squid Concierge, I would like assistance finding or scheduling a visit for a property in Sikkim or Darjeeling.'
+  );
+
   return (
-    <Sheet open={menuOpen} onClose={close} title="Azure Squid Properties" edge="right">
-      <div className="space-y-6">
-        <div className="p-4 rounded-xl bg-[#0B1A30] text-[#FAFAF7] space-y-2">
-          <p className="text-xs font-medium text-[#00D2FF]">
-            properties.azuresquid.in
-          </p>
-          <p className="font-serif text-base font-semibold">
-            Stays, Workations &amp; Mountain Spaces
-          </p>
-          <p className="text-xs text-[#FAFAF7]/75">
-            All inquiries and bookings go straight to verified local hosts via WhatsApp.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              close();
-              setListSpaceOpen(true);
-            }}
-            className="w-full mt-2 py-2.5 text-xs font-semibold text-[#0B1A30] bg-[#00D2FF] hover:bg-[#0088FF] hover:text-white rounded-lg transition-colors cursor-pointer"
+    <Sheet
+      open={menuOpen}
+      onClose={close}
+      title="Azure Squid"
+      edge="right"
+      footer={
+        <a
+          href={conciergeHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={close}
+          className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B1A30] hover:bg-[#1155CC] text-[#FAFAF7] text-sm font-medium transition-colors"
+        >
+          <MessageCircle className="w-4 h-4 text-[#00D4FF]" />
+          <span>WhatsApp Concierge</span>
+        </a>
+      }
+    >
+      <nav aria-label="Menu Navigation" className="divide-y divide-[#E4E6E1]">
+        {/* 1. Explore by Category — Large Syne / Display Links with tabular-nums index counts */}
+        <section aria-labelledby="menu-categories-heading" className="pb-6">
+          <p
+            id="menu-categories-heading"
+            className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#5A687A] mb-3.5"
           >
-            List Your Space via WhatsApp
-          </button>
-        </div>
+            Explore by Category
+          </p>
+          <ul className="space-y-4">
+            {categories.map((cat) => (
+              <li key={cat.label}>
+                <Link
+                  to={cat.to}
+                  onClick={close}
+                  className="group flex items-baseline justify-between gap-4 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF] rounded-md"
+                >
+                  <div className="min-w-0">
+                    <span className="block font-display text-lg font-semibold text-[#0B1A30] group-hover:text-[#1155CC] transition-colors leading-snug">
+                      {cat.label}
+                    </span>
+                    <span className="block text-xs text-[#5A687A] mt-0.5 leading-relaxed">
+                      {cat.subtitle}
+                    </span>
+                  </div>
+                  <span className="font-mono text-xs tabular-nums text-[#5A687A] group-hover:text-[#1155CC] shrink-0 transition-colors">
+                    {cat.count}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-        <nav aria-label="Menu Categories" className="space-y-5">
-          <div>
-            <h3 className="text-xs font-semibold text-[#0B1A30]/60 mb-2">
-              Browse Sikkim Spaces
-            </h3>
-            <ul className="divide-y divide-[#0B1A30]/10 text-sm font-medium">
-              <li>
-                <Link to="/explore" onClick={close} className="block py-2.5 hover:text-[#0088FF]">
-                  All Mountain Spaces
-                </Link>
-              </li>
-              {(Object.keys(CATEGORY_LABELS) as PropertyCategory[]).map((cat) => (
-                <li key={cat}>
-                  <Link
-                    to={`/explore?category=${cat}`}
-                    onClick={close}
-                    className="block py-2.5 hover:text-[#0088FF]"
-                  >
-                    {CATEGORY_LABELS[cat]}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+        {/* 2. Quick Locations — Compact Horizontal Pills */}
+        <section aria-labelledby="menu-locations-heading" className="py-6">
+          <p
+            id="menu-locations-heading"
+            className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#5A687A] mb-3.5"
+          >
+            Quick Locations
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {QUICK_LOCATIONS.map((loc) => (
+              <Link
+                key={loc.label}
+                to={loc.to}
+                onClick={close}
+                className="min-h-[38px] inline-flex items-center px-3.5 py-1.5 rounded-xl bg-[#F3F2EC] border border-[#E4E6E1] hover:border-[#0088FF] text-xs font-medium text-[#0B1A30] hover:text-[#1155CC] transition-colors"
+              >
+                {loc.label}
+              </Link>
+            ))}
           </div>
+        </section>
 
-          <div>
-            <h3 className="text-xs font-semibold text-[#0B1A30]/60 mb-2">
-              Community &amp; Guides
-            </h3>
-            <ul className="divide-y divide-[#0B1A30]/10 text-sm font-medium">
-              <li>
-                <Link to="/locations" onClick={close} className="block py-2.5 hover:text-[#0088FF]">
-                  Sikkim Regions &amp; Permit Guide
-                </Link>
-              </li>
-              <li>
-                <Link to="/demands" onClick={close} className="block py-2.5 hover:text-[#0088FF]">
-                  Demand Board (Post Requests)
-                </Link>
-              </li>
-              <li>
-                <Link to="/saved" onClick={close} className="block py-2.5 hover:text-[#0088FF]">
-                  Shortlist ({savedIds.length})
-                </Link>
-              </li>
-              <li>
-                <Link to="/terms" onClick={close} className="block py-2.5 text-xs text-[#0B1A30]/70 hover:text-[#0088FF]">
-                  Terms &amp; Hospitality Norms
-                </Link>
-              </li>
-              <li>
-                <Link to="/privacy" onClick={close} className="block py-2.5 text-xs text-[#0B1A30]/70 hover:text-[#0088FF]">
-                  Privacy Policy
-                </Link>
-              </li>
-            </ul>
-          </div>
-        </nav>
-      </div>
+        {/* 3. Studio & Trust — Subtle Secondary Links in Muted Slate #5A687A */}
+        <section aria-labelledby="menu-studio-heading" className="pt-6 pb-2">
+          <p
+            id="menu-studio-heading"
+            className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#5A687A] mb-3"
+          >
+            Studio &amp; Trust
+          </p>
+          <ul className="space-y-1 text-sm text-[#5A687A]">
+            <li>
+              <Link
+                to="/terms"
+                onClick={close}
+                className="block py-2 hover:text-[#0B1A30] transition-colors"
+              >
+                Azure Squid Verification
+              </Link>
+            </li>
+            <li>
+              <Link
+                to="/demands"
+                onClick={close}
+                className="block py-2 hover:text-[#0B1A30] transition-colors"
+              >
+                Demand Board
+              </Link>
+            </li>
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  openListSpace('rental');
+                }}
+                className="w-full text-left py-2 hover:text-[#0B1A30] transition-colors cursor-pointer"
+              >
+                List or Sell With Us
+              </button>
+            </li>
+            <li>
+              <a
+                href={conciergeHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={close}
+                className="block py-2 hover:text-[#0B1A30] transition-colors"
+              >
+                Contact / Concierge
+              </a>
+            </li>
+            <li>
+              <Link
+                to="/privacy"
+                onClick={close}
+                className="block py-2 text-xs text-[#5A687A]/85 hover:text-[#0B1A30] transition-colors"
+              >
+                Privacy &amp; Terms
+              </Link>
+            </li>
+          </ul>
+        </section>
+      </nav>
     </Sheet>
   );
 }

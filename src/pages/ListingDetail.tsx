@@ -27,6 +27,8 @@ import {
   apiLogWhatsAppInquiry,
   apiSubmitReport,
   formatINR,
+  formatListingPrice,
+  formatListingRateLine,
   shareListing,
   timeAgo,
   whatsappDeepLink,
@@ -85,18 +87,22 @@ export function ListingDetail() {
           setListing(res.item);
           setSimilar(res.similar);
           setLeadType(
-            res.item.cadence === 'night'
+            res.item.cadence === 'sale'
+              ? 'Plot / Home Valuation & Visit'
+              : res.item.cadence === 'night'
               ? 'Book Stay Dates'
-              : 'Monthly / Commercial Inquiry'
+              : 'Monthly / PG Inquiry'
           );
         } else {
           const fallback = properties.find((p) => p.id === id || p.slug === id) ?? null;
           if (fallback) {
             setListing(fallback);
             setLeadType(
-              fallback.cadence === 'night'
+              fallback.cadence === 'sale'
+                ? 'Plot / Home Valuation & Visit'
+                : fallback.cadence === 'night'
                 ? 'Book Stay Dates'
-                : 'Monthly / Commercial Inquiry'
+                : 'Monthly / PG Inquiry'
             );
             setSimilar(
               properties
@@ -152,7 +158,7 @@ export function ListingDetail() {
       `• Inquiry Type: ${leadType}`,
       `• Guest Name: ${leadName.trim()}`,
       leadCheckIn ? `• Preferred Date: ${leadCheckIn}` : null,
-      `• Rate: ${formatINR(listing.rate)}/${listing.cadence}`,
+      `• Guide Rate: ${formatListingRateLine(listing.rate, listing.cadence)}`,
       '',
       'Please share availability and booking steps on WhatsApp.',
     ];
@@ -187,9 +193,9 @@ export function ListingDetail() {
   if (loading) {
     return (
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
-        <div className="h-24 rounded-xl bg-[#F5F4EE] animate-pulse" />
-        <div className="h-80 rounded-xl bg-[#F5F4EE] animate-pulse" />
-        <div className="h-44 rounded-xl bg-[#F5F4EE] animate-pulse" />
+        <div className="h-24 rounded-xl bg-[#F3F2EC] animate-pulse" />
+        <div className="h-80 rounded-xl bg-[#F3F2EC] animate-pulse" />
+        <div className="h-44 rounded-xl bg-[#F3F2EC] animate-pulse" />
       </main>
     );
   }
@@ -228,7 +234,7 @@ export function ListingDetail() {
               <Link
                 to="/explore"
                 aria-label="Back to spaces"
-                className="md:hidden inline-flex items-center gap-1 min-h-[44px] px-3 rounded-xl bg-[#F5F4EE] border border-[#0B1A30]/12 text-xs font-semibold text-[#0B1A30]"
+                className="md:hidden inline-flex items-center gap-1 min-h-[44px] px-3 rounded-xl bg-[#F3F2EC] border border-[#0B1A30]/12 text-xs font-semibold text-[#0B1A30]"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>Spaces</span>
@@ -255,7 +261,7 @@ export function ListingDetail() {
               <button
                 type="button"
                 onClick={handleShare}
-                className="min-h-[44px] md:min-h-0 inline-flex items-center gap-1.5 px-3.5 py-2 md:py-1.5 text-xs font-medium bg-[#F5F4EE] border border-[#0B1A30]/12 rounded-xl md:rounded-lg hover:border-[#0088FF] cursor-pointer"
+                className="min-h-[44px] md:min-h-0 inline-flex items-center gap-1.5 px-3.5 py-2 md:py-1.5 text-xs font-medium bg-[#F3F2EC] border border-[#0B1A30]/12 rounded-xl md:rounded-lg hover:border-[#0088FF] cursor-pointer"
               >
                 <Share2 className="w-3.5 h-3.5" />
                 <span>Share</span>
@@ -267,7 +273,7 @@ export function ListingDetail() {
                 className={`min-h-[44px] md:min-h-0 inline-flex items-center gap-1.5 px-3.5 py-2 md:py-1.5 text-xs font-medium rounded-xl md:rounded-lg border cursor-pointer ${
                   isSaved
                     ? 'bg-[#B4532A] text-white border-[#B4532A]'
-                    : 'bg-[#F5F4EE] text-[#0B1A30] border-[#0B1A30]/12 hover:border-[#0088FF]'
+                    : 'bg-[#F3F2EC] text-[#0B1A30] border-[#0B1A30]/12 hover:border-[#0088FF]'
                 }`}
               >
                 <Heart className={`w-3.5 h-3.5 ${isSaved ? 'fill-current' : ''}`} />
@@ -305,15 +311,24 @@ export function ListingDetail() {
             </div>
 
             <div className="md:text-right shrink-0">
-              <p className="font-mono text-2xl sm:text-3xl font-semibold tabular-nums text-[#0B1A30]">
-                {formatINR(listing.rate)}
-                <span className="font-sans text-sm font-normal text-[#0B1A30]/65">
-                  {' '}
-                  / {listing.cadence === 'night' ? 'night' : 'month'}
-                </span>
-              </p>
+              {(() => {
+                const price = formatListingPrice(listing.rate, listing.cadence);
+                return (
+                  <p className="font-mono text-2xl sm:text-3xl font-semibold tabular-nums text-[#0B1A30]">
+                    {price.amount}
+                    {price.unit && (
+                      <span className="font-sans text-sm font-normal text-[#0B1A30]/65">
+                        {' '}
+                        {price.unit}
+                      </span>
+                    )}
+                  </p>
+                );
+              })()}
               <p className="text-xs text-[#0B1A30]/70 mt-0.5">
-                {listing.securityDeposit > 0
+                {listing.cadence === 'sale'
+                  ? listing.docsStatus ?? 'Verified Docs · Freehold'
+                  : listing.securityDeposit > 0
                   ? `Refundable deposit: ${formatINR(listing.securityDeposit)}`
                   : 'Zero security deposit'}
               </p>
@@ -397,7 +412,7 @@ export function ListingDetail() {
           <div className="lg:col-span-8 space-y-8">
             {/* 99acres 4-Column Property Overview Spec Grid */}
             <section id="overview" className="space-y-4">
-              <dl className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#0B1A30]/10 bg-[#F5F4EE] border border-[#0B1A30]/12 rounded-xl overflow-hidden">
+              <dl className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#0B1A30]/10 bg-[#F3F2EC] border border-[#0B1A30]/12 rounded-xl overflow-hidden">
                 <div className="p-4">
                   <dt className="text-[11px] font-medium text-[#0B1A30]/60 uppercase tracking-wider">
                     Configuration
@@ -414,13 +429,15 @@ export function ListingDetail() {
 
                 <div className="p-4">
                   <dt className="text-[11px] font-medium text-[#0B1A30]/60 uppercase tracking-wider">
-                    Rent &amp; Deposit
+                    {listing.cadence === 'sale' ? 'Price & Title' : 'Rent & Deposit'}
                   </dt>
                   <dd className="font-mono text-sm font-semibold tabular-nums text-[#0B1A30] mt-1">
-                    {formatINR(listing.rate)} / {listing.cadence}
+                    {formatListingRateLine(listing.rate, listing.cadence)}
                   </dd>
                   <dd className="text-xs text-[#0B1A30]/70 mt-0.5">
-                    {listing.securityDeposit > 0
+                    {listing.cadence === 'sale'
+                      ? listing.docsStatus ?? 'Verified Title'
+                      : listing.securityDeposit > 0
                       ? `${formatINR(listing.securityDeposit)} deposit`
                       : 'Zero deposit'}
                   </dd>
@@ -428,19 +445,19 @@ export function ListingDetail() {
 
                 <div className="p-4">
                   <dt className="text-[11px] font-medium text-[#0B1A30]/60 uppercase tracking-wider">
-                    Elevation &amp; Transit
+                    {listing.cadence === 'sale' ? 'Road & Elevation' : 'Elevation & Transit'}
                   </dt>
                   <dd className="font-mono text-sm font-semibold tabular-nums text-[#0B1A30] mt-1">
-                    {listing.elevationFt.toLocaleString('en-IN')} ft
+                    {listing.roadAccess ?? `${listing.elevationFt.toLocaleString('en-IN')} ft`}
                   </dd>
                   <dd className="text-xs text-[#0B1A30]/70 mt-0.5 truncate">
-                    {listing.transitDistance}
+                    {listing.distanceTag ?? listing.transitDistance}
                   </dd>
                 </div>
 
                 <div className="p-4">
                   <dt className="text-[11px] font-medium text-[#0B1A30]/60 uppercase tracking-wider">
-                    Fiber &amp; Min Stay
+                    {listing.cadence === 'sale' ? 'Plot / Structure' : 'Fiber & Min Stay'}
                   </dt>
                   <dd className="text-sm font-semibold text-[#1E4D3B] mt-1 inline-flex items-center gap-1">
                     {listing.fiberSpeedMbps ? (
@@ -451,11 +468,11 @@ export function ListingDetail() {
                         </span>
                       </>
                     ) : (
-                      <span>Mountain Ready</span>
+                      <span>{listing.renovationPotential ? 'Renovation Ready' : 'Mountain Ready'}</span>
                     )}
                   </dd>
                   <dd className="text-xs text-[#0B1A30]/70 mt-0.5">
-                    Min {listing.minimumStay}
+                    {listing.plotSizeLabel ?? `Min ${listing.minimumStay}`}
                   </dd>
                 </div>
               </dl>
@@ -495,7 +512,7 @@ export function ListingDetail() {
                   {listing.amenities.map((amenity) => (
                     <li
                       key={amenity}
-                      className="flex items-center gap-2.5 p-3 rounded-lg bg-[#F5F4EE] border border-[#0B1A30]/10"
+                      className="flex items-center gap-2.5 p-3 rounded-lg bg-[#F3F2EC] border border-[#0B1A30]/10"
                     >
                       <CheckCircle2 className="w-4 h-4 text-[#1E4D3B] shrink-0" />
                       <span>{amenity}</span>
@@ -507,7 +524,7 @@ export function ListingDetail() {
 
             {/* North Sikkim Permit Advisory if applicable */}
             {listing.permitNote && (
-              <div className="p-5 rounded-xl bg-[#F5F4EE] border border-[#0B1A30]/15 flex items-start gap-3">
+              <div className="p-5 rounded-xl bg-[#F3F2EC] border border-[#0B1A30]/15 flex items-start gap-3">
                 <Info className="w-5 h-5 text-[#0088FF] shrink-0 mt-0.5" />
                 <div className="space-y-1 text-xs sm:text-sm text-[#0B1A30]/85 leading-relaxed">
                   <div className="font-semibold text-[#0B1A30]">
@@ -528,7 +545,7 @@ export function ListingDetail() {
                 {listing.houseRules.map((rule) => (
                   <li
                     key={rule}
-                    className="flex items-start gap-2.5 p-3.5 rounded-lg bg-[#F5F4EE] border border-[#0B1A30]/10"
+                    className="flex items-start gap-2.5 p-3.5 rounded-lg bg-[#F3F2EC] border border-[#0B1A30]/10"
                   >
                     <Mountain className="w-4 h-4 text-[#7C4D2B] shrink-0 mt-0.5" />
                     <span>{rule}</span>
@@ -556,7 +573,7 @@ export function ListingDetail() {
                 Your local host
               </h2>
 
-              <div className="bg-[#F5F4EE] border border-[#0B1A30]/12 rounded-xl p-5 sm:p-6 space-y-4">
+              <div className="bg-[#F3F2EC] border border-[#0B1A30]/12 rounded-xl p-5 sm:p-6 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-1">
                     <h3 className="font-serif text-lg font-semibold text-[#0B1A30]">
@@ -607,9 +624,9 @@ export function ListingDetail() {
             </div>
           </div>
 
-          {/* Right Sticky 99acres-style WhatsApp Lead Capture Card (Desktop) */}
-          <aside className="hidden lg:block lg:col-span-4 sticky top-24">
-            <div className="bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-xl p-6 space-y-4 shadow-sm">
+          {/* Right Independently Scrollable WhatsApp Lead Capture Card (Desktop) */}
+          <aside className="hidden lg:block lg:col-span-4 lg:sticky lg:top-[88px] lg:max-h-[calc(100vh-6.5rem)] lg:overflow-y-auto lg:overscroll-contain panel-scrollbar rounded-xl">
+            <div className="bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-xl p-6 space-y-4 shadow-sm">
               <div className="pb-3 border-b border-[#0B1A30]/10 flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-[#0088FF]">
@@ -668,6 +685,8 @@ export function ListingDetail() {
                     >
                       <option value="Book Stay Dates">Book Stay Dates</option>
                       <option value="Schedule Property Visit">Schedule Property Visit</option>
+                      <option value="Monthly / PG Inquiry">Monthly / PG Inquiry</option>
+                      <option value="Plot / Home Valuation & Visit">Plot / Home Valuation &amp; Visit</option>
                       <option value="Monthly / Commercial Inquiry">
                         Monthly / Commercial Inquiry
                       </option>
@@ -758,14 +777,23 @@ export function ListingDetail() {
       {/* Mobile Thumb-Zone Sticky Action Bar (bottom-0 since BottomNav yields on detail view) */}
       <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0B1A30]/95 backdrop-blur-md text-[#FAFAF7] px-4 py-3 pb-safe flex items-center justify-between gap-3 border-t border-[#FAFAF7]/15">
         <div className="min-w-0">
-          <p className="font-mono text-base font-semibold tabular-nums">
-            {formatINR(listing.rate)}
-            <span className="font-sans text-xs font-normal text-[#FAFAF7]/70">
-              /{listing.cadence}
-            </span>
-          </p>
+          {(() => {
+            const price = formatListingPrice(listing.rate, listing.cadence);
+            return (
+              <p className="font-mono text-base font-semibold tabular-nums">
+                {price.amount}
+                {price.unit && (
+                  <span className="font-sans text-xs font-normal text-[#FAFAF7]/70">
+                    {price.unit}
+                  </span>
+                )}
+              </p>
+            );
+          })()}
           <p className="text-[11px] text-[#00D2FF] truncate">
-            {listing.securityDeposit > 0
+            {listing.cadence === 'sale'
+              ? listing.docsStatus ?? 'Verified Docs'
+              : listing.securityDeposit > 0
               ? `Deposit ${formatINR(listing.securityDeposit)}`
               : 'Zero deposit'}
           </p>
@@ -777,7 +805,7 @@ export function ListingDetail() {
           className="min-h-[48px] inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#1FA855] hover:bg-[#178743] active:scale-[0.98] rounded-xl whitespace-nowrap shrink-0 cursor-pointer transition-all"
         >
           <MessageCircle className="w-4 h-4" />
-          <span>Book on WhatsApp</span>
+          <span>{listing.cadence === 'sale' ? 'Site Visit' : 'Book on WhatsApp'}</span>
         </button>
       </div>
 
@@ -818,7 +846,7 @@ export function ListingDetail() {
                 id="rep-reason"
                 value={reportReason}
                 onChange={(e) => setReportReason(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-lg"
+                className="w-full px-3 py-2 text-sm bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg"
               >
                 <option value="Listing details seem inaccurate">Listing details seem inaccurate</option>
                 <option value="Property already occupied">Property already occupied</option>
@@ -835,7 +863,7 @@ export function ListingDetail() {
                 rows={3}
                 value={reportNotes}
                 onChange={(e) => setReportNotes(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-[#F5F4EE] border border-[#0B1A30]/15 rounded-lg"
+                className="w-full px-3 py-2 text-sm bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg"
               />
             </div>
             <button

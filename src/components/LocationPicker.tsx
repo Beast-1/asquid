@@ -26,7 +26,7 @@ export function LocationPicker({
   return (
     <section
       aria-label="Sikkim and Darjeeling Geographic Clusters"
-      className="bg-[#F5F4EE] border border-[#0B1A30]/10 rounded-xl p-5 sm:p-6"
+      className="bg-[#F3F2EC] border border-[#0B1A30]/10 rounded-xl p-5 sm:p-6"
     >
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
         <div>

@@ -3,38 +3,55 @@ interface SquidMarkProps {
   inverted?: boolean;
 }
 
-export function AzureSquidMark({ className = 'w-9 h-9', inverted = false }: SquidMarkProps) {
+export function AzureSquidMark({ className = 'w-12 h-12', inverted = false }: SquidMarkProps) {
   return (
     <span
-      className={`inline-flex items-center justify-center overflow-hidden rounded-lg bg-white shrink-0 ${
-        inverted ? 'p-0.5 shadow-sm' : 'p-0.5 border border-[#0B1A30]/12'
+      className={`inline-flex items-center justify-center shrink-0 bg-transparent ${
+        inverted ? 'drop-shadow-[0_0_14px_rgba(0,212,255,0.28)]' : ''
       } ${className}`}
     >
       <img
-        src="/assets/aistudio/image_e168b809.png"
-        alt="Azure Squid Properties mark"
-        className="w-full h-full object-contain scale-[1.18]"
+        src="/assets/brand/squid-mark.png"
+        alt="Azure Squid logo"
+        className="w-full h-full object-contain"
       />
     </span>
   );
 }
 
-interface AzureSquidLogoProps {
-  compact?: boolean;
+interface SquidWordmarkProps {
+  className?: string;
   onDark?: boolean;
 }
 
-export function AzureSquidLogo({ compact = false, onDark = false }: AzureSquidLogoProps) {
+export function AzureSquidWordmark({
+  className = '',
+  onDark = false,
+}: SquidWordmarkProps) {
+  return (
+    <span
+      className={`inline-flex items-center font-display font-semibold uppercase tracking-[0.14em] text-sm sm:text-[15px] leading-none whitespace-nowrap select-none ${
+        onDark ? 'text-[#FAFAF7]' : 'text-[#0B1A30]'
+      } ${className}`}
+    >
+      <span className={onDark ? 'text-[#00D4FF]' : 'text-[#1155CC]'}>AZURE</span>
+      <span className="ml-[0.36em]">SQUID</span>
+    </span>
+  );
+}
+
+interface AzureSquidLogoProps {
+  onDark?: boolean;
+}
+
+export function AzureSquidLogo({ onDark = false }: AzureSquidLogoProps) {
   return (
     <span className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0">
-      <AzureSquidMark className={onDark ? 'w-10 h-10 rounded-xl' : 'w-9 h-9'} inverted={onDark} />
-      <span
-        className={`font-serif font-semibold tracking-tight text-lg leading-none whitespace-nowrap ${
-          onDark ? 'text-[#FAFAF7]' : 'text-[#0B1A30]'
-        }`}
-      >
-        {compact ? 'Azure Squid' : 'Azure Squid Properties'}
-      </span>
+      <AzureSquidMark
+        className={onDark ? 'w-11 h-11' : 'w-11 h-11 sm:w-12 sm:h-12'}
+        inverted={onDark}
+      />
+      <AzureSquidWordmark onDark={onDark} />
     </span>
   );
 }

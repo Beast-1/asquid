@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import { ExternalLink, MapPin, MessageCircle } from 'lucide-react';
 import { Sheet } from './Sheet';
-import { formatINR, timeAgo, whatsappDeepLink } from '../../lib/api';
+import { formatINR, formatListingRateLine, timeAgo, whatsappDeepLink } from '../../lib/api';
 import { SHORT_CATEGORY_LABELS, type DemandItem } from '../../types/property';
 
 function formatBudget(d: DemandItem): string {
-  const unit = d.cadence === 'night' ? '/night' : '/mo';
   if (d.minBudget != null && d.maxBudget != null) {
+    if (d.cadence === 'sale') {
+      return `${formatListingRateLine(d.minBudget, 'sale')} – ${formatListingRateLine(d.maxBudget, 'sale')}`;
+    }
+    const unit = d.cadence === 'night' ? '/night' : '/mo';
     return `${formatINR(d.minBudget)} – ${formatINR(d.maxBudget)}${unit}`;
   }
-  if (d.maxBudget != null) return `Up to ${formatINR(d.maxBudget)}${unit}`;
-  if (d.minBudget != null) return `From ${formatINR(d.minBudget)}${unit}`;
+  if (d.maxBudget != null) return `Up to ${formatListingRateLine(d.maxBudget, d.cadence)}`;
+  if (d.minBudget != null) return `From ${formatListingRateLine(d.minBudget, d.cadence)}`;
   return 'Flexible budget';
 }
 
@@ -31,10 +34,10 @@ export function DemandCard({ demand }: { demand: DemandItem }) {
   );
 
   return (
-    <article className="bg-[#FAFAF7] border border-[#0B1A30]/12 rounded-2xl p-5 flex flex-col justify-between gap-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#0088FF]/35">
+    <article className="bg-[#FAFAF7] border border-[#E4E6E1] rounded-2xl p-5 flex flex-col justify-between gap-4 transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-[#0088FF]/40">
       <div className="space-y-2">
-        <div className="flex items-center gap-1.5 text-xs text-[#0088FF] font-medium">
-          <MapPin className="w-3.5 h-3.5 shrink-0" />
+        <div className="flex items-center gap-1.5 text-xs text-[#1155CC] font-semibold">
+          <MapPin className="w-3.5 h-3.5 text-[#0088FF] shrink-0" />
           <span>{demand.place}, Sikkim</span>
         </div>
 
@@ -47,20 +50,20 @@ export function DemandCard({ demand }: { demand: DemandItem }) {
         </p>
 
         {demand.note && (
-          <p className="text-xs text-[#0B1A30]/75 leading-relaxed line-clamp-3">
+          <p className="text-xs text-[#334155] leading-relaxed line-clamp-3">
             {demand.note}
           </p>
         )}
       </div>
 
-      <footer className="pt-3 border-t border-[#0B1A30]/10 flex items-center justify-between gap-3">
-        <span className="text-xs text-[#0B1A30]/60 truncate">
+      <footer className="pt-3 border-t border-[#E4E6E1] flex items-center justify-between gap-3">
+        <span className="text-xs text-[#5A687A] truncate">
           {demand.posterName} · {timeAgo(demand.createdAt)}
         </span>
         <button
           type="button"
           onClick={() => setReplyOpen(true)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0B1A30] bg-[#F5F4EE] border border-[#0B1A30]/15 hover:bg-[#1FA855] hover:text-white hover:border-[#1FA855] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0B1A30] bg-[#F3F2EC] border border-[#0B1A30]/15 hover:bg-[#1FA855] hover:text-white hover:border-[#1FA855] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <MessageCircle className="w-3.5 h-3.5" />
           <span>I have a space</span>
@@ -80,12 +83,12 @@ export function DemandCard({ demand }: { demand: DemandItem }) {
           </p>
 
           {demand.note && (
-            <div className="p-3.5 rounded-lg bg-[#F5F4EE] border border-[#0B1A30]/10 text-xs text-[#0B1A30]/80">
+            <div className="p-3.5 rounded-lg bg-[#F3F2EC] border border-[#0B1A30]/10 text-xs text-[#0B1A30]/80">
               &ldquo;{demand.note}&rdquo;
             </div>
           )}
 
-          <div className="p-4 rounded-xl bg-[#F5F4EE] border border-[#1FA855]/30 space-y-3">
+          <div className="p-4 rounded-xl bg-[#F3F2EC] border border-[#1FA855]/30 space-y-3">
             <p className="text-xs text-[#0B1A30]/75">
               Connect directly via WhatsApp to share photos, rent terms, and check-in availability.
             </p>

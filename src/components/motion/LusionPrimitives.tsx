@@ -72,7 +72,7 @@ export function MaskedHeadline({
 }
 
 /**
- * Scroll-triggered Lusion clip-path + vertical glide reveal.
+ * Scroll-triggered clip-path + vertical glide intro/outro fade transition.
  */
 export function ClipReveal({
   children,
@@ -87,17 +87,19 @@ export function ClipReveal({
     <motion.div
       initial={{
         opacity: 0,
-        y: 28,
-        clipPath: 'inset(10% 0% 0% 0% round 12px)',
+        y: 26,
+        scale: 0.97,
+        clipPath: 'inset(8% 0% 0% 0% round 12px)',
       }}
       whileInView={{
         opacity: 1,
         y: 0,
+        scale: 1,
         clipPath: 'inset(0% 0% 0% 0% round 12px)',
       }}
-      viewport={{ once: true, amount: 0.18 }}
+      viewport={{ once: false, amount: 0.14 }}
       transition={{
-        duration: 0.7,
+        duration: 0.65,
         delay,
         ease: LUSION_EASE,
       }}
