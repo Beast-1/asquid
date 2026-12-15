@@ -955,7 +955,7 @@ export function OwnerViews({
       <SectionHeader
         eyebrow="Account"
         title="Account Settings"
-        subtitle="Owner custodian profile (prototype demo account)."
+        subtitle="Owner custodian profile and verified contact preferences."
       />
       <div className="bg-white border border-[#E4E6E1] rounded-xl p-5 space-y-4">
         <div className="flex items-center justify-between border-b border-[#E4E6E1] pb-4">

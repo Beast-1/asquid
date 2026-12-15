@@ -123,14 +123,27 @@ function loadStore(): LocalD1Store {
       }
     }
 
+    const normalizedUsers = defaults.users;
+    const normalizedLeads = (parsed.leads && parsed.leads.length > 0 ? parsed.leads : defaults.leads).map((l) => {
+      if (l.assignedAgentId === 'usr-sales-1' || l.assignedAgentName === 'Nima Sherpa' || l.assignedAgentName === 'Passang Lama') {
+        const toGaurav = l.id === 'lead-123' || l.assignedAgentId === 'usr-admin-1';
+        return {
+          ...l,
+          assignedAgentId: toGaurav ? 'usr-admin-1' : 'usr-ops-1',
+          assignedAgentName: toGaurav ? 'Gaurav Timsina' : 'Darpan Dahal',
+        };
+      }
+      return l;
+    });
+
     return {
       listings: mergedListings,
       demands: parsed.demands && parsed.demands.length > 0 ? parsed.demands : defaults.demands,
       inquiries: parsed.inquiries ?? [],
       savedBySession: parsed.savedBySession ?? {},
       reports: parsed.reports ?? [],
-      users: parsed.users && parsed.users.length > 0 ? parsed.users : defaults.users,
-      leads: parsed.leads && parsed.leads.length > 0 ? parsed.leads : defaults.leads,
+      users: normalizedUsers,
+      leads: normalizedLeads,
       appointments:
         parsed.appointments && parsed.appointments.length > 0
           ? parsed.appointments
@@ -524,7 +537,9 @@ async function startServer() {
     const padded = String(store.enquiryCounter).padStart(5, '0');
     const enquiryCode = `ASQ-2026-${padded}`;
     const owner = store.users.find((u) => u.id === property.ownerId);
-    const defaultAgent = store.users.find((u) => u.role === 'sales_agent');
+    const defaultAgent =
+      store.users.find((u) => u.role === 'ops_manager') ??
+      store.users.find((u) => u.role === 'admin');
     const now = new Date().toISOString();
 
     const customerId = actor.role === 'customer' ? actor.id : 'usr-cust-1';
@@ -790,30 +805,32 @@ async function startServer() {
         deals: store.deals.filter((d) => visibleLeadIds.has(d.leadId)),
       };
     } else if (actor.role === 'ops_manager') {
-      // Operations Manager: all leads, assignments, appointments, properties & verification monitoring. No financial commissions or staff permissions!
+      const twoPersonTeam = store.users.filter(
+        (u) => u.role === 'admin' || u.role === 'ops_manager'
+      );
       payload.opsData = {
         properties: store.listings,
         verifications: store.listings.map((l) => l.verification),
         leads: store.leads,
         appointments: store.appointments,
-        agents: store.users.filter(
-          (u) => u.role === 'sales_agent' || u.role === 'verification_agent'
-        ),
+        agents: twoPersonTeam,
         customers: store.users.filter((u) => u.role === 'customer'),
         owners: store.users.filter((u) => u.role === 'owner'),
-        auditLogs: store.auditLogs.slice(0, 40),
+        deals: store.deals,
+        auditLogs: store.auditLogs.slice(0, 60),
         reports: store.reports,
+        allUsers: twoPersonTeam,
       };
     } else if (actor.role === 'admin') {
-      // Admin / Founder: Full command center
+      const twoPersonTeam = store.users.filter(
+        (u) => u.role === 'admin' || u.role === 'ops_manager'
+      );
       payload.opsData = {
         properties: store.listings,
         verifications: store.listings.map((l) => l.verification),
         leads: store.leads,
         appointments: store.appointments,
-        agents: store.users.filter(
-          (u) => u.role === 'sales_agent' || u.role === 'verification_agent' || u.role === 'ops_manager'
-        ),
+        agents: twoPersonTeam,
         customers: store.users.filter((u) => u.role === 'customer'),
         owners: store.users.filter((u) => u.role === 'owner'),
         deals: store.deals,
@@ -967,7 +984,7 @@ async function startServer() {
     store.listings.unshift(newProperty);
     pushNotification(
       store,
-      'usr-ver-1',
+      'usr-admin-1',
       `New property awaiting verification · ${newProperty.title}`,
       `Submitted by ${actor.name}. Check KYC, address, and ownership records.`,
       'verification'
@@ -1168,6 +1185,38 @@ async function startServer() {
     appendAudit(store, actor, 'VERIFY_PROPERTY', prop.id, `Decision: ${body.decision} -> ${prop.approvalStatus}`);
     saveStore(store);
 
+    res.json({ property: prop });
+  });
+
+  app.patch('/api/workspace/verifications/:propertyId/assign', (req, res) => {
+    const store = loadStore();
+    const actor = resolveActor(req, store);
+    if (!['admin', 'ops_manager', 'verification_agent'].includes(actor.role)) {
+      res.status(403).json({ error: 'Operations permissions required.' });
+      return;
+    }
+    const prop = store.listings.find((l) => l.id === req.params.propertyId);
+    if (!prop) {
+      res.status(404).json({ error: 'Property not found' });
+      return;
+    }
+    const { operatorId } = req.body as { operatorId: string };
+    const operator = store.users.find((u) => u.id === operatorId);
+    if (!operator) {
+      res.status(400).json({ error: 'Operator not found' });
+      return;
+    }
+    prop.verification.assignedToId = operator.id;
+    prop.verification.assignedToName = operator.name;
+    pushNotification(
+      store,
+      operator.id,
+      `Verification assigned · ${prop.title}`,
+      `${actor.name} routed field/document verification for ${prop.title} (${prop.locality}) to you.`,
+      'verification'
+    );
+    appendAudit(store, actor, 'ASSIGN_VERIFICATION', prop.id, `Assigned verification to ${operator.name}`);
+    saveStore(store);
     res.json({ property: prop });
   });
 
@@ -1464,6 +1513,43 @@ async function startServer() {
     store.supportTickets.unshift(ticket);
     saveStore(store);
     res.status(201).json({ ticket });
+  });
+
+  app.patch('/api/workspace/tickets/:id', (req, res) => {
+    const store = loadStore();
+    const actor = resolveActor(req, store);
+    if (!['admin', 'ops_manager'].includes(actor.role)) {
+      res.status(403).json({ error: 'Operations permissions required.' });
+      return;
+    }
+    const ticket = store.supportTickets.find((t) => t.id === req.params.id);
+    if (!ticket) {
+      res.status(404).json({ error: 'Ticket not found' });
+      return;
+    }
+    const { status, assignedToId } = req.body as {
+      status?: SupportTicket['status'];
+      assignedToId?: string;
+    };
+    if (status && ['open', 'in_review', 'resolved'].includes(status)) {
+      ticket.status = status;
+    }
+    if (assignedToId) {
+      const op = store.users.find((u) => u.id === assignedToId);
+      if (op) {
+        ticket.assignedToId = op.id;
+        ticket.assignedToName = op.name;
+      }
+    }
+    appendAudit(
+      store,
+      actor,
+      'UPDATE_TICKET',
+      ticket.id,
+      `Ticket ${ticket.id} updated (${ticket.status}${ticket.assignedToName ? ` · ${ticket.assignedToName}` : ''})`
+    );
+    saveStore(store);
+    res.json({ ticket });
   });
 
   app.post('/api/workspace/notifications/read', (req, res) => {

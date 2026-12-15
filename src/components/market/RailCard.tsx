@@ -47,6 +47,8 @@ export function RailCard({ listing }: RailCardProps) {
               src={listing.imageUrl}
               alt={`${listing.title} in ${listing.locality}`}
               loading="lazy"
+              decoding="async"
+              fetchPriority="low"
               referrerPolicy="no-referrer"
               onError={() => setImgFailed(true)}
               className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"

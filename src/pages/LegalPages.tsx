@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { SeoHead } from '../components/SeoHead';
 
 const TERMS_SECTIONS = [
   {
@@ -82,6 +83,11 @@ const TERMS_SECTIONS = [
 export function TermsPage() {
   return (
     <main className="min-h-screen bg-[#FAFAF7] py-12 pb-24">
+      <SeoHead
+        title="Terms & Platform Norms | Azure Squid Properties"
+        description="Intermediary platform terms, mountain stay safety advisories, and listing guidelines for Azure Squid Properties."
+        canonicalPath="/terms"
+      />
       <div className="max-w-3xl mx-auto px-4 sm:px-6 space-y-8">
         <div className="space-y-2.5">
           <Link to="/" className="text-xs font-semibold text-[#1155CC] hover:underline">
@@ -109,16 +115,11 @@ export function TermsPage() {
 
         <div className="divide-y divide-[#E4E6E1] border-t border-b border-[#E4E6E1]">
           {TERMS_SECTIONS.map((sec) => (
-            <section key={sec.num} className="py-6 space-y-2.5">
-              <div className="flex items-baseline gap-3">
-                <span className="font-mono text-xs tabular-nums text-[#1155CC] font-semibold">
-                  {sec.num}
-                </span>
-                <h2 className="font-serif text-lg sm:text-xl font-semibold text-[#0B1A30]">
-                  {sec.title}
-                </h2>
-              </div>
-              <div className="space-y-2.5 text-sm text-[#334155] leading-relaxed pl-0 sm:pl-7">
+            <section key={sec.title} className="py-6 space-y-2.5">
+              <h2 className="font-serif text-lg sm:text-xl font-semibold text-[#0B1A30]">
+                {sec.title}
+              </h2>
+              <div className="space-y-2.5 text-sm text-[#334155] leading-relaxed">
                 {sec.body.map((paragraph, idx) => (
                   <p key={idx}>{paragraph}</p>
                 ))}
@@ -138,6 +139,11 @@ export function TermsPage() {
 export function PrivacyPage() {
   return (
     <main className="min-h-screen bg-[#FAFAF7] py-12 pb-20">
+      <SeoHead
+        title="Privacy Policy | Azure Squid Properties"
+        description="How Azure Squid Properties handles shortlists, Demand Board posts, and managed property enquiries."
+        canonicalPath="/privacy"
+      />
       <div className="max-w-3xl mx-auto px-4 sm:px-6 space-y-6">
         <div className="space-y-2">
           <Link to="/" className="text-xs font-semibold text-[#0088FF] hover:underline">

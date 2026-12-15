@@ -3,25 +3,61 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { MarketplaceProvider } from './context/MarketplaceContext';
+import { MarketplaceProvider, useMarketplace } from './context/MarketplaceContext';
 import { EcosystemProvider } from './context/EcosystemContext';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { BottomNav } from './components/BottomNav';
-import { SearchOverlay } from './components/market/SearchOverlay';
-import { MenuSheet } from './components/market/MenuSheet';
-import { ListSpaceSheet } from './components/market/ListSpaceSheet';
-import { WhatsAppBookingSheet } from './components/market/WhatsAppBookingSheet';
 import { Home } from './pages/Home';
-import { Explore } from './pages/Explore';
-import { ListingDetail } from './pages/ListingDetail';
-import { Demands } from './pages/Demands';
-import { Saved } from './pages/Saved';
-import { LocationsPage } from './pages/LocationsPage';
-import { PrivacyPage, TermsPage } from './pages/LegalPages';
-import { DashboardPage } from './pages/dashboard/DashboardPage';
+
+const Explore = lazy(() =>
+  import('./pages/Explore').then((m) => ({ default: m.Explore }))
+);
+const ListingDetail = lazy(() =>
+  import('./pages/ListingDetail').then((m) => ({ default: m.ListingDetail }))
+);
+const Demands = lazy(() =>
+  import('./pages/Demands').then((m) => ({ default: m.Demands }))
+);
+const Saved = lazy(() =>
+  import('./pages/Saved').then((m) => ({ default: m.Saved }))
+);
+const LocationsPage = lazy(() =>
+  import('./pages/LocationsPage').then((m) => ({ default: m.LocationsPage }))
+);
+const TermsPage = lazy(() =>
+  import('./pages/LegalPages').then((m) => ({ default: m.TermsPage }))
+);
+const PrivacyPage = lazy(() =>
+  import('./pages/LegalPages').then((m) => ({ default: m.PrivacyPage }))
+);
+const DashboardPage = lazy(() =>
+  import('./pages/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+);
+
+const SearchOverlay = lazy(() =>
+  import('./components/market/SearchOverlay').then((m) => ({ default: m.SearchOverlay }))
+);
+const MenuSheet = lazy(() =>
+  import('./components/market/MenuSheet').then((m) => ({ default: m.MenuSheet }))
+);
+const ListSpaceSheet = lazy(() =>
+  import('./components/market/ListSpaceSheet').then((m) => ({ default: m.ListSpaceSheet }))
+);
+const WhatsAppBookingSheet = lazy(() =>
+  import('./components/market/WhatsAppBookingSheet').then((m) => ({ default: m.WhatsAppBookingSheet }))
+);
+
+function RouteFallback() {
+  return (
+    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-5">
+      <div className="h-10 w-64 rounded-xl bg-[#F3F2EC] animate-pulse" />
+      <div className="h-72 rounded-2xl bg-[#F3F2EC] animate-pulse" />
+    </main>
+  );
+}
 
 function ScrollToTop() {
   const { pathname, search } = useLocation();
@@ -33,31 +69,36 @@ function ScrollToTop() {
 
 function AppShell() {
   const { pathname } = useLocation();
+  const { searchOpen, menuOpen, listSpaceOpen, whatsappTarget } = useMarketplace();
   const isDashboard = pathname.startsWith('/dashboard');
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAFAF7] text-[#0B1A30]">
       <Header />
       <div className="flex-1">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/explore" element={<Explore />} />
-          <Route path="/listing/:id" element={<ListingDetail />} />
-          <Route path="/demands" element={<Demands />} />
-          <Route path="/saved" element={<Saved />} />
-          <Route path="/locations" element={<LocationsPage />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/terms" element={<TermsPage />} />
-          <Route path="/privacy" element={<PrivacyPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/explore" element={<Explore />} />
+            <Route path="/listing/:id" element={<ListingDetail />} />
+            <Route path="/demands" element={<Demands />} />
+            <Route path="/saved" element={<Saved />} />
+            <Route path="/locations" element={<LocationsPage />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </div>
       {!isDashboard && <Footer />}
       <BottomNav />
-      <SearchOverlay />
-      <MenuSheet />
-      <ListSpaceSheet />
-      <WhatsAppBookingSheet />
+      <Suspense fallback={null}>
+        {searchOpen && <SearchOverlay />}
+        {menuOpen && <MenuSheet />}
+        {listSpaceOpen && <ListSpaceSheet />}
+        {whatsappTarget && <WhatsAppBookingSheet />}
+      </Suspense>
     </div>
   );
 }

@@ -54,6 +54,8 @@ export function PhotoCarousel({
               src={url}
               alt={i === 0 ? alt : `${alt}, photo ${i + 1}`}
               loading={eager && i === 0 ? 'eager' : 'lazy'}
+              decoding="async"
+              fetchPriority={eager && i === 0 ? 'high' : 'low'}
               referrerPolicy="no-referrer"
               draggable={false}
               onError={() => setBroken((prev) => ({ ...prev, [i]: true }))}

@@ -36,7 +36,7 @@ export function RentalsPgsBand({ properties }: RentalsPgsBandProps) {
   }, [monthlyListings, tab]);
 
   const tabs: { key: MonthlyTabKey; label: string }[] = [
-    { key: 'all', label: `All Monthly (${monthlyListings.length})` },
+    { key: 'all', label: 'All Monthly' },
     { key: 'pg', label: 'PGs & Student Rooms' },
     { key: 'residential', label: 'Long-Term Flats' },
   ];
@@ -51,35 +51,37 @@ export function RentalsPgsBand({ properties }: RentalsPgsBandProps) {
         visibleTablet={2}
         stepVh={30}
         deckMinHeightClass="min-h-[410px] sm:min-h-[422px]"
-        sectionClassName="bg-transparent border-t border-[#0B1A30]/10"
+        sectionClassName="bg-[#FAFAF7]/72 backdrop-blur-[2px] border-t border-[#0B1A30]/10"
         ariaLabelledBy="monthly-pgs-heading"
         cardAriaNoun="monthly rental"
         renderHeader={(controls) => (
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4">
-            <div>
-              <p className="font-mono text-[11px] font-normal uppercase tracking-[0.16em] text-[#1155CC] mb-1">
-                Verified Long-Term Rentals &amp; PGs
-              </p>
-              <h2
-                id="monthly-pgs-heading"
-                className="font-serif text-2xl sm:text-3xl font-semibold text-[#0B1A30]"
-              >
-                Zero-brokerage PGs, student rooms &amp; monthly flats
-              </h2>
-              <p className="text-sm text-[#334155] mt-1 max-w-xl">
-                Transparent monthly rent, clear refundable deposits, fiber Wi-Fi, and walkable access to campuses and town centres.
-              </p>
-            </div>
+          <div className="space-y-2 pb-4">
+            <p className="font-mono text-[11px] font-normal uppercase tracking-[0.16em] text-[#1155CC]">
+              Verified Long-Term Rentals &amp; PGs
+            </p>
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div className="space-y-1.5 max-w-2xl">
+                <h2
+                  id="monthly-pgs-heading"
+                  className="font-serif text-2xl sm:text-3xl font-semibold text-[#0B1A30] leading-tight"
+                >
+                  Zero-brokerage PGs, student rooms &amp; monthly flats
+                </h2>
+                <p className="text-sm text-[#475569] leading-relaxed">
+                  Transparent monthly rent, clear refundable deposits, fiber Wi-Fi, and walkable access to campuses and town centres.
+                </p>
+              </div>
 
-            <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
-              {controls}
-              <Link
-                to="/explore?cadence=month"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1155CC] hover:text-[#0B1A30] whitespace-nowrap"
-              >
-                <span>All monthly rentals</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
+              <div className="flex items-center gap-4 shrink-0">
+                {controls}
+                <Link
+                  to="/explore?cadence=month"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1155CC] hover:text-[#0B1A30] transition-colors whitespace-nowrap"
+                >
+                  <span>All monthly rentals</span>
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
             </div>
           </div>
         )}
@@ -129,7 +131,7 @@ export function RentalsPgsBand({ properties }: RentalsPgsBandProps) {
           ].join(' · ');
 
           return (
-            <article className="group h-full bg-[#FAFAF7]/80 backdrop-blur-md border border-[#0B1A30]/10 rounded-2xl overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:border-[#0088FF]/45">
+            <article className="group h-full bg-white/95 border border-[#0B1A30]/10 rounded-2xl overflow-hidden flex flex-col shadow-[0_10px_30px_-18px_rgba(11,26,48,0.14)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_18px_38px_-18px_rgba(11,26,48,0.2)] hover:border-[#0088FF]/45">
               <div className="relative bg-[#0B1A30]">
                 <PhotoCarousel
                   urls={urls}
@@ -174,7 +176,7 @@ export function RentalsPgsBand({ properties }: RentalsPgsBandProps) {
                   </h3>
 
                   <div className="pt-0.5 flex items-baseline justify-between gap-3">
-                    <p className="text-xs font-mono tabular-nums text-[#5A687A] truncate">
+                    <p className="text-xs text-[#5A687A] tabular-nums truncate">
                       {practicalitySpecs}
                     </p>
 
@@ -188,7 +190,7 @@ export function RentalsPgsBand({ properties }: RentalsPgsBandProps) {
                 </div>
 
                 <div className="pt-3 border-t border-[#E4E6E1] flex items-center justify-between gap-2 text-xs">
-                  <span className="font-mono text-[11px] tabular-nums text-[#1E4D3B] font-medium truncate">
+                  <span className="text-xs tabular-nums text-[#1E4D3B] font-medium truncate">
                     {listing.securityDeposit > 0
                       ? `Deposit ${formatINR(listing.securityDeposit)} · Refundable`
                       : 'Zero security deposit'}

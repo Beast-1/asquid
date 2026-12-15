@@ -27,16 +27,16 @@ export function GlidingPortfolioStage({ properties }: GlidingPortfolioStageProps
     [properties]
   );
 
-  const filterTabs: { key: PortfolioFilterKey; label: string; count?: number }[] = useMemo(
+  const filterTabs: { key: PortfolioFilterKey; label: string }[] = useMemo(
     () => [
-      { key: 'all', label: 'All', count: staysPortfolio.length },
+      { key: 'all', label: 'All' },
       { key: 'homestay', label: 'Homestays & Lodges' },
       { key: 'workation', label: 'Workation Retreats' },
       { key: 'cottage', label: 'Cottages & Cabins' },
       { key: 'gangtok', label: 'Gangtok' },
       { key: 'pelling', label: 'Pelling' },
     ],
-    [staysPortfolio.length]
+    []
   );
 
   const filteredPortfolio = useMemo(() => {
@@ -117,15 +117,6 @@ export function GlidingPortfolioStage({ properties }: GlidingPortfolioStageProps
                 }`}
               >
                 <span>{tab.label}</span>
-                {typeof tab.count === 'number' && (
-                  <span
-                    className={`font-mono text-xs tabular-nums ${
-                      active ? 'text-[#1155CC]' : 'text-[#5A687A]'
-                    }`}
-                  >
-                    ({tab.count})
-                  </span>
-                )}
                 {active && (
                   <span
                     aria-hidden="true"

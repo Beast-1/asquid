@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Info, MapPin, Mountain, Navigation } from 'lucide-react';
 import { ClipReveal } from '../components/motion/LusionPrimitives';
+import { SeoHead } from '../components/SeoHead';
 import { SIKKIM_CLUSTERS } from '../data/sikkimLocations';
 import { useMarketplace } from '../context/MarketplaceContext';
 
@@ -14,8 +15,44 @@ export function LocationsPage() {
     navigate(`/explore?${sp.toString()}`);
   };
 
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://azure-squid-properties.azure-squid-properties.workers.dev';
+
   return (
     <main className="min-h-screen bg-[#FAFAF7] py-10 pb-20">
+      <SeoHead
+        title="Sikkim & Darjeeling Locations & Permits | Azure Squid"
+        description="Explore verified stays, PGs, and plots across East, West, South & North Sikkim and Darjeeling foothills with altitude and permit guides."
+        canonicalPath="/locations"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'ItemList',
+              name: 'Sikkim & Darjeeling Property Corridors',
+              itemListElement: SIKKIM_CLUSTERS.map((c, idx) => ({
+                '@type': 'ListItem',
+                position: idx + 1,
+                name: c.name,
+                description: c.tagline,
+                url: `${origin}/explore?cluster=${c.id}`,
+              })),
+            },
+            {
+              '@type': 'FAQPage',
+              mainEntity: [
+                {
+                  '@type': 'Question',
+                  name: 'Are Protected Area Permits required for North Sikkim stays?',
+                  acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: 'Yes. Lachung, Lachen, and Yumthang require Protected Area Permits (PAP) or Inner Line Permits (ILP), which local hosts and registered tour operators coordinate with valid ID.',
+                  },
+                },
+              ],
+            },
+          ],
+        }}
+      />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <div className="max-w-2xl space-y-2">
           <p className="font-mono text-[11px] font-normal uppercase tracking-[0.16em] text-[#1155CC]">

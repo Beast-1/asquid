@@ -7,15 +7,8 @@ import { useEcosystem } from '../../context/EcosystemContext';
 import { ROLE_META, type UserRole } from '../../types/ecosystem';
 import {
   AZURE_SQUID_CONCIERGE_WHATSAPP,
-  isMonthlyListing,
-  isSaleListing,
-  isStayListing,
   whatsappDeepLink,
 } from '../../lib/api';
-
-function formatCount(count: number): string {
-  return String(count).padStart(2, '0');
-}
 
 const QUICK_LOCATIONS = [
   { label: 'Gangtok', to: '/explore?q=Gangtok' },
@@ -27,47 +20,36 @@ const QUICK_LOCATIONS = [
 
 const QUICK_ROLES: Array<{ role: UserRole; label: string }> = [
   { role: 'customer', label: 'Customer' },
-  { role: 'owner', label: 'Owner' },
-  { role: 'admin', label: 'Admin' },
-  { role: 'ops_manager', label: 'Ops Mgr' },
-  { role: 'verification_agent', label: 'Verifier' },
-  { role: 'sales_agent', label: 'Sales CRM' },
+  { role: 'owner', label: 'Owner / PG' },
+  { role: 'admin', label: 'Gaurav · Supply' },
+  { role: 'ops_manager', label: 'Darpan · CRM' },
 ];
 
 export function MenuSheet() {
   const navigate = useNavigate();
-  const { menuOpen, setMenuOpen, openListSpace, properties } = useMarketplace();
+  const { menuOpen, setMenuOpen, openListSpace } = useMarketplace();
   const { actor, switchDemoRole } = useEcosystem();
   const close = () => setMenuOpen(false);
-
-  const staysCount = properties.filter(isStayListing).length;
-  const monthlyCount = properties.filter(isMonthlyListing).length;
-  const saleCount = properties.filter(isSaleListing).length;
-  const totalCount = properties.length;
 
   const categories = [
     {
       label: 'Stays & Workations',
       subtitle: 'Boutique cottages, homestays, fiber-ready floors',
-      count: formatCount(staysCount),
       to: '/explore?vertical=stays',
     },
     {
       label: 'PGs & Monthly Rentals',
       subtitle: 'Verified rooms & long-term flats',
-      count: formatCount(monthlyCount),
       to: '/explore?vertical=monthly',
     },
     {
       label: 'Plots & Heritage Homes',
       subtitle: 'Land & older homes for sale',
-      count: formatCount(saleCount),
       to: '/explore?vertical=sale',
     },
     {
       label: 'Full Property Index',
       subtitle: 'All verified listings in one filterable view',
-      count: formatCount(totalCount),
       to: '/explore',
     },
   ];
@@ -139,7 +121,7 @@ export function MenuSheet() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-2 gap-1.5">
             {QUICK_ROLES.map((r) => {
               const active = actor.role === r.role;
               return (
@@ -188,10 +170,7 @@ export function MenuSheet() {
                       {cat.subtitle}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono text-xs tabular-nums text-[#5A687A] group-hover:text-[#1155CC]">
-                      {cat.count}
-                    </span>
+                  <div className="flex items-center shrink-0">
                     <ArrowRight className="w-3.5 h-3.5 text-[#5A687A] group-hover:text-[#1155CC] group-hover:translate-x-0.5 transition-transform" />
                   </div>
                 </Link>

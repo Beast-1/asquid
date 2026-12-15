@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { DemandCard } from '../components/market/DemandCard';
 import { DemandForm } from '../components/market/DemandForm';
 import { ClipReveal } from '../components/motion/LusionPrimitives';
+import { SeoHead } from '../components/SeoHead';
 import { apiGetDemands, apiUpdateDemandStatus, getSessionKey } from '../lib/api';
 import {
   SHORT_CATEGORY_LABELS,
@@ -48,6 +49,17 @@ export function Demands() {
 
   return (
     <main className="min-h-screen bg-[#FAFAF7] py-10 pb-20">
+      <SeoHead
+        title="Sikkim & Darjeeling Property Demand Board | Azure Squid"
+        description="Post your stay, PG, flat, or plot requirements in Sikkim and Darjeeling so verified local hosts and owners can respond directly."
+        canonicalPath="/demands"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: 'Sikkim & Darjeeling Property Demand Board',
+          description: 'Open housing, stay, workation, PG, and land requirements posted by visitors and residents.',
+        }}
+      />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>

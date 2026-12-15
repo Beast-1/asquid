@@ -5,6 +5,7 @@ import { FilterPanel, type FilterSection } from '../components/market/FilterPane
 import { ListingBlock } from '../components/market/ListingBlock';
 import { Sheet } from '../components/market/Sheet';
 import { ClipReveal } from '../components/motion/LusionPrimitives';
+import { SeoHead } from '../components/SeoHead';
 import { useMarketplace } from '../context/MarketplaceContext';
 import { CLUSTER_MAP } from '../data/sikkimLocations';
 import { formatINR } from '../lib/api';
@@ -174,8 +175,34 @@ export function Explore() {
       ? ['cadence', 'budget']
       : ['budget', 'category', 'region', 'cadence', 'beds', 'amenities', 'flags'];
 
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://azure-squid-properties.azure-squid-properties.workers.dev';
+  const seoTitle = `${headingNoun} ${headingWhere} | Azure Squid Properties`.slice(0, 68);
+  const seoDesc = `Explore ${results.length} verified ${headingNoun.toLowerCase()} ${headingWhere}. Direct owner pricing, transparent deposits, and Sikkim permit guidance.`;
+
   return (
     <main className="min-h-screen bg-[#FAFAF7] pb-24 md:pb-16">
+      <SeoHead
+        title={seoTitle}
+        description={seoDesc}
+        canonicalPath="/explore"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: `${headingNoun} ${headingWhere}`,
+          description: seoDesc,
+          url: `${origin}/explore`,
+          mainEntity: {
+            '@type': 'ItemList',
+            numberOfItems: results.length,
+            itemListElement: shown.map((p, i) => ({
+              '@type': 'ListItem',
+              position: i + 1,
+              url: `${origin}/listing/${p.id}`,
+              name: p.title,
+            })),
+          },
+        }}
+      />
       {/* Mobile thumb-friendly quick-filter strip (non-sticky so fixed chrome stays <= 15%) */}
       <div className="lg:hidden bg-[#FAFAF7] border-b border-[#0B1A30]/10 px-4 py-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
         <button

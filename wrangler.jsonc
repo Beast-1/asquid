@@ -7,13 +7,25 @@
     "directory": "dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/listing/*", "/sitemap.xml", "/robots.txt"]
+    "run_worker_first": [
+      "/api/*",
+      "/listing/*",
+      "/explore",
+      "/locations",
+      "/demands",
+      "/terms",
+      "/privacy",
+      "/saved",
+      "/dashboard",
+      "/sitemap.xml",
+      "/robots.txt"
+    ]
   },
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "azure-squid-properties-db",
-      "database_id": "CONFIGURE_WITH_WRANGLER_D1_CREATE"
+      "database_name": "properties_azure",
+      "database_id": "8ca82b88-0183-4a9f-b299-fb4044ede8ea"
     }
   ]
 }

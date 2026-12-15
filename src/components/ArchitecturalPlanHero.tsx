@@ -12,9 +12,10 @@ interface ArchitecturalPlanHeroProps {
 }
 
 const TOTAL_FRAMES = 240;
-const KEYFRAME_STRIDE = 8;
-const WINDOW_RADIUS = 28;
-const EVICT_RADIUS = 100;
+const KEYFRAME_STRIDE = 12;
+const INITIAL_BURST_RADIUS = 5;
+const WINDOW_RADIUS = 16;
+const EVICT_RADIUS = 84;
 const SETTLE_EPSILON = 0.0005;
 
 function getFrameUrl(index: number): string {
@@ -168,7 +169,7 @@ export function ArchitecturalPlanHero({
       const sceneIn = introDone ? 1 : smoothstep(0.03, 0.16, progress);
       const sceneFadeMid = smoothstep(0.7, 1.0, progress);
       const tailFade = smoothstep(0.0, 1.0, tailProgress);
-      const visibilityFactor = Math.max(0.38, 1 - sceneFadeMid * 0.48 - tailFade * 0.14);
+      const visibilityFactor = Math.max(0.1, 1 - sceneFadeMid * 0.44 - tailFade * 0.46);
       const canvasAlpha = sceneIn * visibilityFactor;
 
       if (canvas) {
@@ -202,7 +203,7 @@ export function ArchitecturalPlanHero({
   );
 
   const loadOneFrame = useCallback(
-    (idx: number, cancelledRef: { current: boolean }) => {
+    (idx: number, cancelledRef: { current: boolean }, priority: 'high' | 'low' = 'low') => {
       if (
         idx < 0 ||
         idx >= TOTAL_FRAMES ||
@@ -214,6 +215,7 @@ export function ArchitecturalPlanHero({
       loadingRef.current.add(idx);
       const img = new Image();
       img.decoding = 'async';
+      img.fetchPriority = priority;
       img.src = getFrameUrl(idx);
       img.onload = () => {
         loadingRef.current.delete(idx);
@@ -240,12 +242,16 @@ export function ArchitecturalPlanHero({
   );
 
   const ensureWindowFrames = useCallback(
-    (centerIdx: number, cancelledRef: { current: boolean }) => {
+    (centerIdx: number, cancelledRef: { current: boolean }, radius = WINDOW_RADIUS) => {
       // Expand outward from centerIdx so active/nearby frames always request first
-      loadOneFrame(centerIdx, cancelledRef);
-      for (let offset = 1; offset <= WINDOW_RADIUS; offset++) {
-        if (centerIdx + offset < TOTAL_FRAMES) loadOneFrame(centerIdx + offset, cancelledRef);
-        if (centerIdx - offset >= 0) loadOneFrame(centerIdx - offset, cancelledRef);
+      loadOneFrame(centerIdx, cancelledRef, 'high');
+      for (let offset = 1; offset <= radius; offset++) {
+        if (centerIdx + offset < TOTAL_FRAMES) {
+          loadOneFrame(centerIdx + offset, cancelledRef, offset <= 3 ? 'high' : 'low');
+        }
+        if (centerIdx - offset >= 0) {
+          loadOneFrame(centerIdx - offset, cancelledRef, offset <= 3 ? 'high' : 'low');
+        }
       }
 
       for (let i = 0; i < TOTAL_FRAMES; i++) {
@@ -350,7 +356,18 @@ export function ArchitecturalPlanHero({
       rafIdRef.current = requestAnimationFrame(tick);
     };
 
+    let keyframesPrefetched = false;
+    const prefetchKeyframes = () => {
+      if (keyframesPrefetched || cancelledRef.current) return;
+      keyframesPrefetched = true;
+      for (let i = 0; i < TOTAL_FRAMES; i += KEYFRAME_STRIDE) {
+        loadOneFrame(i, cancelledRef, 'low');
+      }
+      loadOneFrame(TOTAL_FRAMES - 1, cancelledRef, 'low');
+    };
+
     const wakeLoop = () => {
+      prefetchKeyframes();
       const { progress, tail } = computeScrollMetrics();
       targetProgressRef.current = progress;
       targetTailRef.current = tail;
@@ -384,14 +401,18 @@ export function ArchitecturalPlanHero({
     targetTailRef.current = initialMetrics.tail;
     currentTailRef.current = initialMetrics.tail;
     const startIdx = progressToFrame(currentProgressRef.current);
-    // Prioritize active playhead window before background keyframes
-    ensureWindowFrames(startIdx, cancelledRef);
-    for (let i = 0; i < TOTAL_FRAMES; i += KEYFRAME_STRIDE) {
-      loadOneFrame(i, cancelledRef);
-    }
-    loadOneFrame(TOTAL_FRAMES - 1, cancelledRef);
+    // Load tight initial burst around playhead; defer remaining keyframes until idle or scroll
+    ensureWindowFrames(startIdx, cancelledRef, INITIAL_BURST_RADIUS);
     drawFrame(startIdx);
     applyScrollVisuals(currentProgressRef.current, currentTailRef.current);
+
+    let idleHandle: number | null = null;
+    let timerHandle: number | null = null;
+    if (typeof window.requestIdleCallback === 'function') {
+      idleHandle = window.requestIdleCallback(prefetchKeyframes, { timeout: 1400 });
+    } else {
+      timerHandle = window.setTimeout(prefetchKeyframes, 900);
+    }
 
     window.addEventListener('scroll', wakeLoop, { passive: true });
     window.addEventListener('resize', handleResize, { passive: true });
@@ -403,6 +424,12 @@ export function ArchitecturalPlanHero({
 
     return () => {
       cancelledRef.current = true;
+      if (idleHandle !== null && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleHandle);
+      }
+      if (timerHandle !== null) {
+        window.clearTimeout(timerHandle);
+      }
       window.removeEventListener('scroll', wakeLoop);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('orientationchange', handleResize);

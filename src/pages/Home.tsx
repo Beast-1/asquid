@@ -10,6 +10,7 @@ import { GlidingPortfolioStage } from '../components/market/GlidingPortfolioStag
 import { IntentSwitcherBand } from '../components/market/IntentSwitcherBand';
 import { PlotsHeritageBand } from '../components/market/PlotsHeritageBand';
 import { RentalsPgsBand } from '../components/market/RentalsPgsBand';
+import { SeoHead } from '../components/SeoHead';
 import { useMarketplace } from '../context/MarketplaceContext';
 
 const TRUST_PILLARS = [
@@ -45,9 +46,51 @@ function scrollToSection(sectionId: string) {
 
 export function Home() {
   const { properties, openListSpace } = useMarketplace();
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://azure-squid-properties.azure-squid-properties.workers.dev';
+  const featuredList = properties.slice(0, 8).map((p, idx) => ({
+    '@type': 'ListItem',
+    position: idx + 1,
+    url: `${origin}/listing/${p.id}`,
+    name: p.title,
+  }));
 
   return (
     <main className="min-h-screen bg-transparent">
+      <SeoHead
+        title="Azure Squid Properties — Stays, PGs & Land in Sikkim"
+        description="Browse verified mountain homestays, workation rooms, student PGs, flats, and surveyed land across Sikkim & Darjeeling with Azure Squid Properties."
+        canonicalPath="/"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'RealEstateAgent',
+              name: 'Azure Squid Properties',
+              url: `${origin}/`,
+              image: `${origin}/og-cover.jpg`,
+              logo: `${origin}/assets/brand/squid-mark.png`,
+              description:
+                'Verified mountain homestays, workation rooms, student PGs, long-term rentals, and surveyed plots across Sikkim and Darjeeling.',
+              areaServed: ['Gangtok', 'Pelling', 'Namchi', 'Lachung', 'Darjeeling', 'Kalimpong'],
+            },
+            {
+              '@type': 'WebSite',
+              name: 'Azure Squid Properties',
+              url: `${origin}/`,
+              potentialAction: {
+                '@type': 'SearchAction',
+                target: `${origin}/explore?q={search_term_string}`,
+                'query-input': 'required name=search_term_string',
+              },
+            },
+            {
+              '@type': 'ItemList',
+              name: 'Featured Verified Sikkim & Darjeeling Properties',
+              itemListElement: featuredList,
+            },
+          ],
+        }}
+      />
       <ScrollProgressBar />
 
       {/* Entire transparent landing page floating over the pinned architectural building backdrop; only Footer stays opaque */}
@@ -76,7 +119,7 @@ export function Home() {
             mode="flip"
             stepVh={34}
             deckMinHeightClass="min-h-[250px] sm:min-h-[296px]"
-            sectionClassName="bg-transparent border-t border-[#0B1A30]/10"
+            sectionClassName="bg-[#FAFAF7]/88 backdrop-blur-sm border-t border-[#0B1A30]/10"
             ariaLabelledBy="trust-pillars-heading"
             cardAriaNoun="verification standard"
             renderHeader={() => null}
@@ -115,13 +158,10 @@ export function Home() {
             renderCard={(pillar) => {
               const Icon = pillar.icon;
               return (
-                <div className="w-full min-h-[244px] sm:min-h-[290px] bg-[#FAFAF7]/78 backdrop-blur-md border border-[#0B1A30]/10 rounded-2xl sm:rounded-3xl p-7 sm:p-10 flex flex-col justify-between gap-8 shadow-[0_24px_60px_-28px_rgba(11,26,48,0.14)]">
-                  <div className="flex items-center justify-between">
+                <div className="w-full min-h-[244px] sm:min-h-[290px] bg-white/95 border border-[#0B1A30]/10 rounded-2xl sm:rounded-3xl p-7 sm:p-10 flex flex-col justify-between gap-8 shadow-[0_18px_46px_-26px_rgba(11,26,48,0.16)]">
+                  <div className="flex items-center justify-start">
                     <span className="w-11 h-11 rounded-xl bg-[#FAFAF7]/80 border border-[#0B1A30]/10 inline-flex items-center justify-center">
                       <Icon className={`w-5 h-5 ${pillar.iconClass}`} />
-                    </span>
-                    <span className="font-mono text-sm sm:text-base tabular-nums text-[#5A687A] tracking-wider">
-                      {pillar.num} / 03
                     </span>
                   </div>
                   <div className="space-y-2.5">
@@ -141,7 +181,7 @@ export function Home() {
           <section
             id="owner-callout"
             aria-labelledby="owner-callout-heading"
-            className="bg-transparent border-t border-[#0B1A30]/10 py-12 sm:py-16 scroll-mt-20"
+            className="bg-[#FAFAF7]/92 backdrop-blur-sm border-t border-[#0B1A30]/10 py-14 sm:py-20 scroll-mt-20"
           >
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="mb-6 sm:mb-8">
@@ -156,7 +196,7 @@ export function Home() {
                 </h2>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 bg-[#FAFAF7]/78 backdrop-blur-md border border-[#0B1A30]/10 rounded-2xl overflow-hidden divide-y md:divide-y-0 md:divide-x divide-[#0B1A30]/10">
+              <div className="grid grid-cols-1 md:grid-cols-2 bg-white/95 border border-[#0B1A30]/10 rounded-2xl overflow-hidden divide-y md:divide-y-0 md:divide-x divide-[#0B1A30]/10 shadow-[0_14px_36px_-22px_rgba(11,26,48,0.14)]">
                 <div className="p-6 sm:p-9 flex flex-col justify-between gap-6">
                   <div className="space-y-2">
                     <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#5A687A]">

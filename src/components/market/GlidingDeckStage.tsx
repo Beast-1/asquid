@@ -62,6 +62,8 @@ export function GlidingDeckStage<T>({
   cardAriaNoun = 'card',
 }: GlidingDeckStageProps<T>) {
   const [activeDisplayIdx, setActiveDisplayIdx] = useState(0);
+  const [deckHeight, setDeckHeight] = useState<number>(0);
+  const [stageHeight, setStageHeight] = useState<number>(640);
   const [layoutMetrics, setLayoutMetrics] = useState(() => ({
     visibleCount: visibleDesktop,
     cardWidth: 360,
@@ -115,12 +117,33 @@ export function GlidingDeckStage<T>({
         ? prev
         : { visibleCount, cardWidth, gap }
     );
+
+    requestAnimationFrame(() => {
+      let maxCardH = 0;
+      for (let i = 0; i < count; i++) {
+        const slot = cardSlotRefs.current[i];
+        if (slot) {
+          maxCardH = Math.max(maxCardH, slot.offsetHeight);
+        }
+      }
+      if (maxCardH > 0) {
+        setDeckHeight((prev) => (Math.abs(prev - maxCardH) < 2 ? prev : maxCardH));
+      }
+      const st = stageRef.current;
+      if (st) {
+        const sh = st.offsetHeight;
+        if (sh > 0) {
+          setStageHeight((prev) => (Math.abs(prev - sh) < 2 ? prev : sh));
+        }
+      }
+    });
   }, [count, effectiveDesktop, effectiveTablet, mode]);
 
   useLayoutEffect(() => {
     measureStage();
     const ro = new ResizeObserver(measureStage);
     if (viewportRef.current) ro.observe(viewportRef.current);
+    if (stageRef.current) ro.observe(stageRef.current);
     window.addEventListener('resize', measureStage, { passive: true });
     return () => {
       ro.disconnect();
@@ -309,10 +332,6 @@ export function GlidingDeckStage<T>({
 
   const controls = isGlidingActive ? (
     <div className="flex items-center gap-2">
-      <span className="font-mono text-xs tabular-nums text-[#5A687A] mr-1">
-        {String(activeDisplayIdx + 1).padStart(2, '0')} /{' '}
-        {String(maxStep + 1).padStart(2, '0')}
-      </span>
       <button
         type="button"
         onClick={() => scrollToStep(activeDisplayIdx - 1)}
@@ -335,7 +354,7 @@ export function GlidingDeckStage<T>({
   ) : null;
 
   const runwayStyle = isGlidingActive
-    ? { height: `calc(100svh + ${maxStep * stepVh}vh)` }
+    ? { height: `calc(${Math.max(stageHeight, 560)}px + ${maxStep * stepVh}vh)` }
     : undefined;
 
   const deckMarkup = isGlidingActive ? (
@@ -348,6 +367,7 @@ export function GlidingDeckStage<T>({
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+        style={deckHeight > 0 ? { minHeight: `${deckHeight}px` } : undefined}
         className={`relative w-full ${deckMinHeightClass}`}
       >
         {items.map((item, idx) => (
@@ -396,8 +416,8 @@ export function GlidingDeckStage<T>({
         ref={stageRef}
         className={
           isGlidingActive
-            ? 'sticky top-0 h-[100svh] min-h-[600px] flex flex-col justify-center pt-[64px] sm:pt-[76px] pb-[66px] md:pb-8 overflow-x-clip'
-            : 'py-10 sm:py-14'
+            ? 'sticky top-0 min-h-[100svh] flex flex-col justify-center pt-[84px] sm:pt-[92px] pb-12 sm:pb-16 overflow-x-clip'
+            : 'py-14 sm:py-20'
         }
       >
         <motion.div

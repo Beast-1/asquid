@@ -28,42 +28,49 @@ export function PlotsHeritageBand({ properties }: PlotsHeritageBandProps) {
         visibleTablet={2}
         stepVh={30}
         deckMinHeightClass="min-h-[410px] sm:min-h-[424px]"
-        sectionClassName="bg-transparent border-t border-[#0B1A30]/10"
+        sectionClassName="bg-[#FAFAF7]/82 backdrop-blur-sm border-t border-[#0B1A30]/10"
         ariaLabelledBy="plots-heritage-heading"
         cardAriaNoun="land or heritage home"
         renderHeader={(controls) => (
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-6">
-            <div>
-              <p className="font-mono text-[11px] font-normal uppercase tracking-[0.16em] text-[#1155CC] mb-1">
-                Plots &amp; Heritage Homes for Sale
-              </p>
-              <h2
-                id="plots-heritage-heading"
-                className="font-serif text-2xl sm:text-3xl font-semibold text-[#0B1A30]"
-              >
-                Surveyed mountain land &amp; restoration architecture
-              </h2>
-              <p className="text-sm text-[#334155] mt-1 max-w-xl">
-                Every parcel and heritage homestead lists measured plot area, road width, title status, and restoration potential upfront.
-              </p>
-            </div>
+          <div className="space-y-2 pb-6 sm:pb-7">
+            <p className="font-mono text-[11px] font-normal uppercase tracking-[0.16em] text-[#1155CC]">
+              Plots &amp; Heritage Homes for Sale
+            </p>
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div className="space-y-1.5 max-w-2xl">
+                <h2
+                  id="plots-heritage-heading"
+                  className="font-serif text-2xl sm:text-3xl font-semibold text-[#0B1A30] leading-tight"
+                >
+                  Surveyed mountain land &amp; restoration architecture
+                </h2>
+                <p className="text-sm text-[#475569] leading-relaxed">
+                  Every parcel and heritage homestead lists measured plot area, road width, title status, and restoration potential upfront.
+                </p>
+              </div>
 
-            <div className="flex flex-wrap items-center justify-between sm:justify-end gap-4 shrink-0">
-              {controls}
-              <button
-                type="button"
-                onClick={() => openListSpace('sale')}
-                className="text-sm font-medium text-[#0B1A30] hover:text-[#1155CC] underline underline-offset-4 decoration-[#E4E6E1] hover:decoration-[#1155CC] whitespace-nowrap cursor-pointer"
-              >
-                Sell or request valuation
-              </button>
-              <Link
-                to="/explore?cadence=sale"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-[#1155CC] hover:text-[#0B1A30] whitespace-nowrap"
-              >
-                <span>All land &amp; homes</span>
-                <ArrowRight className="w-4 h-4" />
-              </Link>
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4 shrink-0">
+                {controls}
+                <div className="flex items-center gap-3 pl-1">
+                  <button
+                    type="button"
+                    onClick={() => openListSpace('sale')}
+                    className="text-sm font-medium text-[#334155] hover:text-[#1155CC] transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    Sell or request valuation
+                  </button>
+                  <span aria-hidden="true" className="text-[#0B1A30]/20">
+                    ·
+                  </span>
+                  <Link
+                    to="/explore?cadence=sale"
+                    className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1155CC] hover:text-[#0B1A30] transition-colors whitespace-nowrap"
+                  >
+                    <span>All land &amp; homes</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                </div>
+              </div>
             </div>
           </div>
         )}
@@ -79,7 +86,7 @@ export function PlotsHeritageBand({ properties }: PlotsHeritageBandProps) {
           ].join(' · ');
 
           return (
-            <article className="group h-full bg-[#FAFAF7]/80 backdrop-blur-md border border-[#0B1A30]/10 rounded-2xl overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:border-[#0088FF]/45">
+            <article className="group h-full bg-white/95 border border-[#0B1A30]/10 rounded-2xl overflow-hidden flex flex-col shadow-[0_10px_30px_-18px_rgba(11,26,48,0.14)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_18px_38px_-18px_rgba(11,26,48,0.2)] hover:border-[#0088FF]/45">
               <div className="relative bg-[#0B1A30]">
                 <PhotoCarousel
                   urls={urls}
@@ -126,7 +133,7 @@ export function PlotsHeritageBand({ properties }: PlotsHeritageBandProps) {
                   </h3>
 
                   <div className="pt-0.5 flex items-baseline justify-between gap-3">
-                    <p className="text-xs font-mono tabular-nums text-[#5A687A] truncate">
+                    <p className="text-xs text-[#5A687A] tabular-nums truncate">
                       {plotMetrics}
                     </p>
 
@@ -137,7 +144,7 @@ export function PlotsHeritageBand({ properties }: PlotsHeritageBandProps) {
                 </div>
 
                 <div className="pt-3 border-t border-[#E4E6E1] flex items-center justify-between gap-2 text-xs">
-                  <span className="font-mono text-[11px] text-[#1E4D3B] font-medium truncate">
+                  <span className="text-xs text-[#1E4D3B] font-medium truncate">
                     {listing.docsStatus ?? 'Verified Docs · Site Survey'}
                   </span>
                   <span className="inline-flex items-center gap-1 font-semibold text-[#1155CC] shrink-0">

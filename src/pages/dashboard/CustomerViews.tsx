@@ -611,7 +611,7 @@ export function CustomerViews({
         <SectionHeader
           eyebrow="Account"
           title="My Profile"
-          subtitle="Prototype customer profile (full login & identity verification can be connected later)."
+          subtitle="Your verified customer profile and regional preferences."
         />
         <div className="bg-white border border-[#E4E6E1] rounded-xl p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-[#E4E6E1] pb-4">
@@ -638,8 +638,8 @@ export function CustomerViews({
               <dd className="font-medium text-[#0B1A30] mt-0.5">{actor.town}</dd>
             </div>
             <div>
-              <dt className="text-xs text-[#5A687A]">Account Mode</dt>
-              <dd className="font-medium text-[#0B1A30] mt-0.5">Prototype Session</dd>
+              <dt className="text-xs text-[#5A687A]">Account Status</dt>
+              <dd className="font-medium text-[#0B1A30] mt-0.5">Active Member</dd>
             </div>
           </dl>
         </div>

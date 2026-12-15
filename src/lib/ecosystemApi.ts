@@ -301,6 +301,43 @@ export async function apiCreateSupportTicket(
   return data.ticket;
 }
 
+export async function apiAssignVerification(
+  propertyId: string,
+  operatorId: string
+): Promise<ManagedProperty> {
+  const res = await fetch(
+    `/api/workspace/verifications/${encodeURIComponent(propertyId)}/assign`,
+    {
+      method: 'PATCH',
+      headers: authHeaders(),
+      body: JSON.stringify({ operatorId }),
+    }
+  );
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error || 'Could not reassign verification task');
+  }
+  const data = (await res.json()) as { property: ManagedProperty };
+  return data.property;
+}
+
+export async function apiUpdateSupportTicket(
+  ticketId: string,
+  payload: { status?: SupportTicket['status']; assignedToId?: string }
+): Promise<SupportTicket> {
+  const res = await fetch(`/api/workspace/tickets/${encodeURIComponent(ticketId)}`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error || 'Could not update support ticket');
+  }
+  const data = (await res.json()) as { ticket: SupportTicket };
+  return data.ticket;
+}
+
 export async function apiMarkNotificationsRead(): Promise<void> {
   await fetch('/api/workspace/notifications/read', {
     method: 'POST',

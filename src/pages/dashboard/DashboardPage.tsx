@@ -9,25 +9,24 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Columns2,
   FileCheck2,
   Heart,
   HelpCircle,
   LayoutDashboard,
   ListChecks,
-  MapPin,
   Menu,
   MessageSquare,
   PlusCircle,
   Search,
   Settings,
   Shield,
-  ShieldCheck,
   TrendingUp,
   User,
-  Users,
   X,
 } from 'lucide-react';
 import { useEcosystem } from '../../context/EcosystemContext';
+import { SeoHead } from '../../components/SeoHead';
 import { ROLE_META, type UserRole } from '../../types/ecosystem';
 import { CustomerViews, type CustomerTabId } from './CustomerViews';
 import { OwnerViews, type OwnerTabId } from './OwnerViews';
@@ -37,6 +36,7 @@ interface SidebarItem {
   id: string;
   label: string;
   icon: typeof LayoutDashboard;
+  badgeCount?: number;
 }
 
 interface SidebarGroup {
@@ -44,7 +44,55 @@ interface SidebarGroup {
   items: SidebarItem[];
 }
 
-function getSidebarForRole(role: UserRole): SidebarGroup[] {
+function normalizeOpsTab(requested: string): string {
+  const map: Record<string, string> = {
+    dashboard: 'dashboard',
+    analytics: 'dashboard',
+    task_split: 'task_split',
+    leads_enquiries: 'leads_enquiries',
+    lead_assignment: 'leads_enquiries',
+    follow_ups: 'leads_enquiries',
+    appointments: 'appointments',
+    deals_closures: 'leads_enquiries',
+    property_verification: 'property_verification',
+    pending_approvals: 'pending_approvals',
+    verification_documents: 'property_verification',
+    all_properties: 'all_properties',
+    rental_properties: 'all_properties',
+    pg_coliving: 'all_properties',
+    properties_sale: 'all_properties',
+    revenue: 'revenue',
+    commissions: 'revenue',
+    support_tickets: 'support_tickets',
+    reports: 'support_tickets',
+    customers: 'support_tickets',
+    property_owners: 'support_tickets',
+    staff_permissions: 'staff_permissions',
+    activity_log: 'staff_permissions',
+    locations: 'staff_permissions',
+    categories: 'staff_permissions',
+    settings: 'staff_permissions',
+  };
+  return map[requested] || 'dashboard';
+}
+
+function getInitials(name: string): string {
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .join('');
+}
+
+function getSidebarForRole(
+  role: UserRole,
+  counts: {
+    pendingVerifyCount: number;
+    openLeadsCount: number;
+    openTicketsCount: number;
+  }
+): SidebarGroup[] {
   if (role === 'customer') {
     return [
       {
@@ -83,127 +131,43 @@ function getSidebarForRole(role: UserRole): SidebarGroup[] {
     ];
   }
 
-  if (role === 'verification_agent') {
-    return [
-      {
-        heading: 'VERIFICATION DESK',
-        items: [
-          { id: 'pending_kyc', label: 'Pending Owner KYC', icon: User },
-          { id: 'pending_approvals', label: 'Pending Property Verification', icon: ClipboardCheck },
-          { id: 'property_verification', label: 'Documents Awaiting Review', icon: FileCheck2 },
-          { id: 'address_checks', label: 'Address Verification', icon: MapPin },
-          { id: 'ownership_checks', label: 'Ownership / Authorization Checks', icon: ShieldCheck },
-          { id: 'verification_history', label: 'Verification History', icon: Clock },
-          { id: 'rejection_reasons', label: 'Rejection Reasons', icon: HelpCircle },
-        ],
-      },
-    ];
-  }
-
-  if (role === 'sales_agent') {
-    return [
-      {
-        heading: 'SALES CRM WORKSPACE',
-        items: [
-          { id: 'my_leads', label: 'My Leads', icon: Briefcase },
-          { id: 'new_enquiries', label: 'New Enquiries', icon: MessageSquare },
-          { id: 'follow_ups_due', label: 'Follow-ups Due', icon: Clock },
-          { id: 'interested_customers', label: 'Interested Customers', icon: Users },
-          { id: 'matched_properties', label: 'Matched Properties', icon: Building2 },
-          { id: 'appointments', label: 'Appointments', icon: Calendar },
-          { id: 'negotiations', label: 'Negotiations', icon: TrendingUp },
-          { id: 'closed_deals', label: 'Closed Deals', icon: CheckCircle2 },
-          { id: 'lost_leads', label: 'Lost Leads', icon: ListChecks },
-        ],
-      },
-    ];
-  }
-
-  if (role === 'ops_manager') {
-    return [
-      {
-        heading: 'OVERVIEW',
-        items: [
-          { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-          { id: 'activity_log', label: 'Activity Log', icon: Clock },
-        ],
-      },
-      {
-        heading: 'PROPERTY MANAGEMENT',
-        items: [
-          { id: 'all_properties', label: 'All Properties', icon: Building2 },
-          { id: 'pending_approvals', label: 'Pending Approvals', icon: ListChecks },
-          { id: 'property_verification', label: 'Property Verification', icon: ClipboardCheck },
-        ],
-      },
-      {
-        heading: 'OPERATIONS',
-        items: [
-          { id: 'leads_enquiries', label: 'Leads & Enquiries', icon: MessageSquare },
-          { id: 'lead_assignment', label: 'Lead Assignment', icon: Briefcase },
-          { id: 'appointments', label: 'Appointments', icon: Calendar },
-          { id: 'follow_ups', label: 'Follow-ups', icon: Clock },
-          { id: 'deals_closures', label: 'Deals & Closures', icon: CheckCircle2 },
-        ],
-      },
-    ];
-  }
-
-  // Admin / Founder (full ASQUID ADMIN sidebar from Screenshot 2)
+  // Streamlined 2-Person Founding & Operations Workspace
   return [
     {
-      heading: 'OVERVIEW',
+      heading: 'COMMAND DESK',
       items: [
-        { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-        { id: 'analytics', label: 'Analytics', icon: TrendingUp },
-        { id: 'activity_log', label: 'Activity Log', icon: Clock },
+        { id: 'dashboard', label: 'Command Overview', icon: LayoutDashboard },
+        { id: 'task_split', label: '2-Person Task Split', icon: Columns2 },
       ],
     },
     {
-      heading: 'PROPERTY MANAGEMENT',
+      heading: 'DAILY OPERATIONS',
       items: [
-        { id: 'all_properties', label: 'All Properties', icon: Building2 },
-        { id: 'pending_approvals', label: 'Pending Approvals', icon: ListChecks },
-        { id: 'property_verification', label: 'Property Verification', icon: ClipboardCheck },
-        { id: 'rental_properties', label: 'Rental Properties', icon: Building2 },
-        { id: 'pg_coliving', label: 'PG & Co-living', icon: Users },
-        { id: 'properties_sale', label: 'Properties for Sale', icon: MapPin },
+        {
+          id: 'leads_enquiries',
+          label: 'CRM & Site Visits',
+          icon: Briefcase,
+          badgeCount: counts.openLeadsCount || undefined,
+        },
+        {
+          id: 'property_verification',
+          label: 'Inventory & Verification',
+          icon: ClipboardCheck,
+          badgeCount: counts.pendingVerifyCount || undefined,
+        },
       ],
     },
     {
-      heading: 'CUSTOMER MANAGEMENT',
+      heading: 'REVENUE & GOVERNANCE',
       items: [
-        { id: 'customers', label: 'Customers', icon: Users },
-        { id: 'property_owners', label: 'Property Owners', icon: User },
-        { id: 'verification_documents', label: 'Verification Documents', icon: FileCheck2 },
-      ],
-    },
-    {
-      heading: 'OPERATIONS',
-      items: [
-        { id: 'leads_enquiries', label: 'Leads & Enquiries', icon: MessageSquare },
-        { id: 'lead_assignment', label: 'Lead Assignment', icon: Briefcase },
-        { id: 'appointments', label: 'Appointments', icon: Calendar },
-        { id: 'follow_ups', label: 'Follow-ups', icon: Clock },
-        { id: 'deals_closures', label: 'Deals & Closures', icon: CheckCircle2 },
-      ],
-    },
-    {
-      heading: 'BUSINESS',
-      items: [
-        { id: 'revenue', label: 'Revenue', icon: TrendingUp },
-        { id: 'commissions', label: 'Commissions', icon: Briefcase },
-        { id: 'reports', label: 'Reports', icon: ListChecks },
-        { id: 'support_tickets', label: 'Support Tickets', icon: HelpCircle },
-      ],
-    },
-    {
-      heading: 'CONFIGURATION',
-      items: [
-        { id: 'staff_permissions', label: 'Staff & Permissions', icon: Shield },
-        { id: 'locations', label: 'Locations', icon: MapPin },
-        { id: 'categories', label: 'Categories', icon: ListChecks },
-        { id: 'settings', label: 'Settings', icon: Settings },
+        { id: 'revenue', label: 'Deals & Settlements', icon: TrendingUp },
+        {
+          id: 'support_tickets',
+          label: 'Support & Directory',
+          icon: HelpCircle,
+          badgeCount: counts.openTicketsCount || undefined,
+        },
+        { id: 'staff_permissions', label: 'Audit & Division Rules', icon: Shield },
       ],
     },
   ];
@@ -211,25 +175,58 @@ function getSidebarForRole(role: UserRole): SidebarGroup[] {
 
 export function DashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { actor, availableUsers, switchDemoUser, workspaceLoading, unreadNotifications } =
-    useEcosystem();
+  const {
+    actor,
+    availableUsers,
+    switchDemoUser,
+    workspace,
+    workspaceLoading,
+    unreadNotifications,
+  } = useEcosystem();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  const sidebarGroups = useMemo(() => getSidebarForRole(actor.role), [actor.role]);
+  const isOpsUser = actor.role !== 'customer' && actor.role !== 'owner';
+
+  const sidebarCounts = useMemo(() => {
+    const ops = workspace?.opsData;
+    const pendingVerifyCount = (ops?.properties ?? []).filter(
+      (p) =>
+        p.approvalStatus === 'pending_verification' ||
+        p.approvalStatus === 'pending_admin_approval' ||
+        p.approvalStatus === 'changes_requested' ||
+        Boolean(p.pendingStatusRequest)
+    ).length;
+    const openLeadsCount = (ops?.leads ?? []).filter(
+      (l) => l.stage !== 'closed_won' && l.stage !== 'closed_lost'
+    ).length;
+    const openTicketsCount = (workspace?.supportTickets ?? []).filter(
+      (t) => t.status !== 'resolved'
+    ).length;
+    return { pendingVerifyCount, openLeadsCount, openTicketsCount };
+  }, [workspace]);
+
+  const sidebarGroups = useMemo(
+    () => getSidebarForRole(actor.role, sidebarCounts),
+    [actor.role, sidebarCounts]
+  );
+
   const allTabIds = useMemo(
     () => sidebarGroups.flatMap((g) => g.items.map((i) => i.id)),
     [sidebarGroups]
   );
 
-  const defaultTab = allTabIds[0] || 'overview';
-  const requestedTab = searchParams.get('tab') || defaultTab;
-  const activeTab = allTabIds.includes(requestedTab) ? requestedTab : defaultTab;
+  const rawRequestedTab = searchParams.get('tab') || (isOpsUser ? 'dashboard' : 'overview');
+  const resolvedTab = isOpsUser ? normalizeOpsTab(rawRequestedTab) : rawRequestedTab;
+  const activeTab = allTabIds.includes(resolvedTab) ? resolvedTab : allTabIds[0] || 'dashboard';
+
+  // Keep original semantic sub-tab view if caller linked directly to appointments / pending_approvals / all_properties / activity_log / etc.
+  const effectiveOpsTab = isOpsUser ? rawRequestedTab : activeTab;
 
   useEffect(() => {
-    if (requestedTab !== activeTab) {
+    if (!isOpsUser && rawRequestedTab !== activeTab) {
       setSearchParams({ tab: activeTab }, { replace: true });
     }
-  }, [activeTab, requestedTab, setSearchParams]);
+  }, [activeTab, isOpsUser, rawRequestedTab, setSearchParams]);
 
   const selectTab = (tabId: string) => {
     setSearchParams({ tab: tabId });
@@ -237,22 +234,34 @@ export function DashboardPage() {
   };
 
   const roleMeta = ROLE_META[actor.role];
+  const opsTeam = availableUsers.filter((u) => u.role === 'admin' || u.role === 'ops_manager');
+  const partnerPeer = opsTeam.find((u) => u.id !== actor.id);
 
   const SidebarBody = (
     <div className="flex flex-col h-full">
-      <div className="px-4 py-3.5 border-b border-[#E4E6E1] space-y-2">
-        <div className="flex items-center justify-between">
+      {/* Operator Identity Card */}
+      <div className="px-4 py-4 border-b border-[#E4E6E1] space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
           <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#1155CC] font-semibold">
-            {actor.role === 'admin' ? 'ASQUID ADMIN' : 'ASQUID WORKSPACE'}
+            {isOpsUser ? 'ASQUID DESK' : 'PORTAL'}
           </span>
-          <span className="px-2 py-0.5 rounded bg-[#0088FF]/10 text-[#1155CC] font-mono text-[10px] font-semibold">
-            Prototype
-          </span>
+          {isOpsUser && (
+            <span className="font-mono text-[10px] text-[#5A687A] tabular-nums">2-Person Team</span>
+          )}
         </div>
-        <div className="text-sm font-semibold text-[#0B1A30] truncate">{actor.name}</div>
-        <div className="text-[11px] text-[#5A687A] truncate">{roleMeta.responsibility}</div>
+
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-[#0B1A30] text-white font-mono text-xs font-semibold flex items-center justify-center shrink-0">
+            {getInitials(actor.name)}
+          </div>
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-[#0B1A30] truncate">{actor.name}</div>
+            <div className="text-[11px] text-[#5A687A] truncate">{actor.title}</div>
+          </div>
+        </div>
       </div>
 
+      {/* Navigation */}
       <nav
         aria-label="Workspace Sections"
         className="flex-1 overflow-y-auto panel-scrollbar px-3 py-4 space-y-5"
@@ -282,23 +291,68 @@ export function DashboardPage() {
                     <Icon className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">{item.label}</span>
                   </span>
-                  {item.id === 'notifications' && unreadNotifications > 0 && (
-                    <span className="px-1.5 py-0.5 rounded-full bg-[#0088FF] text-white font-mono text-[10px]">
+                  {item.id === 'notifications' && unreadNotifications > 0 ? (
+                    <span
+                      className={`font-mono text-[10px] tabular-nums ${
+                        active ? 'text-[#00D4FF]' : 'text-[#1155CC]'
+                      }`}
+                    >
                       {unreadNotifications}
                     </span>
-                  )}
+                  ) : typeof item.badgeCount === 'number' && item.badgeCount > 0 ? (
+                    <span
+                      className={`font-mono text-[10px] tabular-nums ${
+                        active ? 'text-[#00D4FF]' : 'text-[#5A687A]'
+                      }`}
+                    >
+                      {item.badgeCount}
+                    </span>
+                  ) : null}
                 </button>
               );
             })}
           </div>
         ))}
       </nav>
+
+      {/* Partner Quick Switch Footer (Operations Only) */}
+      {isOpsUser && partnerPeer && (
+        <div className="p-3 border-t border-[#E4E6E1] bg-[#FAFAF7]">
+          <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5A687A]">
+            Co-Lead on Duty
+          </div>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-[#0B1A30] truncate">
+                {partnerPeer.name}
+              </div>
+              <div className="text-[11px] text-[#5A687A] truncate">
+                {partnerPeer.role === 'admin' ? 'Supply & Verification' : 'Client CRM & Visits'}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => switchDemoUser(partnerPeer.id)}
+              className="px-2.5 py-1 text-[11px] font-medium text-[#1155CC] border border-[#E4E6E1] bg-white hover:border-[#1155CC] rounded-md whitespace-nowrap cursor-pointer"
+            >
+              Switch
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 
   return (
     <div className="min-h-screen bg-[#FAFAF7] text-[#0B1A30] pb-20 md:pb-8">
-      {/* SaaS Top Bar: Breadcrumb on left + Prototype Role Switcher on right */}
+      <SeoHead
+        title={`${roleMeta.label} | Azure Squid Properties`}
+        description="Role-scoped Azure Squid two-person operations, verification, owner inventory, and enquiry workspace."
+        canonicalPath="/dashboard"
+        noindex
+      />
+
+      {/* Architectural Top Bar */}
       <div className="bg-white border-b border-[#E4E6E1] sticky top-16 md:top-[72px] z-30">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
@@ -320,7 +374,9 @@ export function DashboardPage() {
                 <span className="hidden sm:inline">Marketplace</span>
               </Link>
               <span className="text-[#E4E6E1]">/</span>
-              <span className="font-semibold text-[#0B1A30] truncate">{roleMeta.label}</span>
+              <span className="font-semibold text-[#0B1A30] truncate">
+                {isOpsUser ? actor.name : roleMeta.label}
+              </span>
               <span className="text-[#E4E6E1] hidden sm:inline">/</span>
               <span className="text-[#5A687A] capitalize truncate hidden sm:inline">
                 {activeTab.replace(/_/g, ' ')}
@@ -328,19 +384,41 @@ export function DashboardPage() {
             </nav>
           </div>
 
-          {/* Prototype Demo Role Switcher */}
-          <div className="flex items-center gap-2 shrink-0">
-            <label
-              htmlFor="role-switcher"
-              className="hidden md:inline font-mono text-[10px] uppercase tracking-wider text-[#5A687A]"
-            >
-              Switch Role:
-            </label>
+          {/* Right controls: 2-Person Quick Toggle on desktop + Account Switcher */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            {isOpsUser && opsTeam.length === 2 && (
+              <div
+                className="hidden md:inline-flex items-center bg-[#FAFAF7] border border-[#E4E6E1] rounded-lg p-0.5"
+                role="group"
+                aria-label="Switch between the two operations leads"
+              >
+                {opsTeam.map((op) => {
+                  const selected = op.id === actor.id;
+                  return (
+                    <button
+                      key={op.id}
+                      type="button"
+                      onClick={() => switchDemoUser(op.id)}
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                        selected
+                          ? 'bg-[#0B1A30] text-white'
+                          : 'text-[#5A687A] hover:text-[#0B1A30]'
+                      }`}
+                    >
+                      {op.name.split(' ')[0]} ·{' '}
+                      {op.role === 'admin' ? 'Supply' : 'CRM'}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             <select
               id="role-switcher"
+              aria-label="Switch active workspace account"
               value={actor.id}
               onChange={(e) => switchDemoUser(e.target.value)}
-              className="px-3 py-1.5 text-xs font-semibold text-[#0B1A30] bg-[#FAFAF7] border border-[#E4E6E1] hover:border-[#0088FF] rounded-lg focus:outline-none focus:border-[#0088FF] cursor-pointer"
+              className="px-3 py-1.5 text-xs font-medium text-[#0B1A30] bg-[#FAFAF7] border border-[#E4E6E1] hover:border-[#0088FF] rounded-lg focus:outline-none focus:border-[#0088FF] cursor-pointer whitespace-nowrap"
             >
               {availableUsers.map((u) => (
                 <option key={u.id} value={u.id}>
@@ -352,25 +430,25 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* Main Split Workspace: 256px Left Sidebar + Content */}
+      {/* Main Split Workspace */}
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 flex gap-6 items-start">
-        <aside className="hidden lg:block w-64 shrink-0 bg-white border border-[#E4E6E1] rounded-xl sticky top-[148px] max-h-[calc(100vh-170px)] overflow-hidden">
+        <aside className="hidden lg:block w-64 shrink-0 bg-white border border-[#E4E6E1] rounded-lg sticky top-[148px] max-h-[calc(100vh-170px)] overflow-hidden">
           {SidebarBody}
         </aside>
 
         <main className="flex-1 min-w-0">
           {workspaceLoading ? (
             <div className="space-y-4">
-              <div className="h-20 bg-white border border-[#E4E6E1] rounded-xl animate-pulse" />
+              <div className="h-20 bg-white border border-[#E4E6E1] rounded-lg animate-pulse" />
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
                 {[1, 2, 3, 4].map((i) => (
                   <div
                     key={i}
-                    className="h-24 bg-white border border-[#E4E6E1] rounded-xl animate-pulse"
+                    className="h-24 bg-white border border-[#E4E6E1] rounded-lg animate-pulse"
                   />
                 ))}
               </div>
-              <div className="h-64 bg-white border border-[#E4E6E1] rounded-xl animate-pulse" />
+              <div className="h-64 bg-white border border-[#E4E6E1] rounded-lg animate-pulse" />
             </div>
           ) : actor.role === 'customer' ? (
             <CustomerViews
@@ -383,7 +461,10 @@ export function DashboardPage() {
               onSelectTab={(t) => selectTab(t)}
             />
           ) : (
-            <OperationsViews activeTab={activeTab} />
+            <OperationsViews
+              activeTab={effectiveOpsTab}
+              onSelectTab={(t) => selectTab(t)}
+            />
           )}
         </main>
       </div>

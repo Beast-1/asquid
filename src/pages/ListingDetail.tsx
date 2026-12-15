@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { Suspense, lazy, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -19,9 +19,13 @@ import { PhotoCarousel } from '../components/market/PhotoCarousel';
 import { PhotoViewer } from '../components/market/PhotoViewer';
 import { RailCard } from '../components/market/RailCard';
 import { Sheet } from '../components/market/Sheet';
-import { PropertyMap } from '../components/PropertyMap';
+import { SeoHead } from '../components/SeoHead';
 import { useMarketplace } from '../context/MarketplaceContext';
 import { useEcosystem } from '../context/EcosystemContext';
+
+const PropertyMap = lazy(() =>
+  import('../components/PropertyMap').then((m) => ({ default: m.PropertyMap }))
+);
 import { CLUSTER_MAP } from '../data/sikkimLocations';
 import {
   apiGetListingDetail,
@@ -220,9 +224,76 @@ export function ListingDetail() {
   const secondaryPhotos = listing.secondaryImages.slice(0, 2);
   const cluster = CLUSTER_MAP[listing.clusterId];
   const isSaved = savedIds.includes(listing.id);
+  const origin =
+    typeof window !== 'undefined'
+      ? window.location.origin
+      : 'https://azure-squid-properties.azure-squid-properties.workers.dev';
+  const unitSuffix = listing.cadence === 'sale' ? '' : `/${listing.cadence}`;
+  const seoTitle = `${listing.title} — ${formatINR(listing.rate)}${unitSuffix} in ${listing.locality} | Azure Squid`;
+  const seoDesc = `${listing.subtitle}. ${listing.capacityLabel} in ${listing.locality} (${listing.elevationFt.toLocaleString('en-IN')} ft). Verified by Azure Squid Properties.`;
+  const listingSchemaType =
+    listing.cadence === 'night' ? 'LodgingBusiness' : 'RealEstateListing';
 
   return (
     <main className="min-h-screen bg-[#FAFAF7] pb-24 lg:pb-16">
+      <SeoHead
+        title={seoTitle}
+        description={seoDesc.slice(0, 160)}
+        canonicalPath={`/listing/${listing.id}`}
+        image={listing.imageUrl}
+        imageAlt={`${listing.title} in ${listing.locality}`}
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': listingSchemaType,
+              name: listing.title,
+              description: listing.description,
+              url: `${origin}/listing/${listing.id}`,
+              image: allPhotos.map((u) => (u.startsWith('http') ? u : `${origin}${u}`)),
+              address: {
+                '@type': 'PostalAddress',
+                addressLocality: listing.locality,
+                addressRegion: 'Sikkim',
+                addressCountry: 'IN',
+              },
+              geo: {
+                '@type': 'GeoCoordinates',
+                latitude: listing.latitude,
+                longitude: listing.longitude,
+              },
+              offers: {
+                '@type': 'Offer',
+                price: listing.rate,
+                priceCurrency: 'INR',
+                availability:
+                  listing.status === 'Active'
+                    ? 'https://schema.org/InStock'
+                    : 'https://schema.org/OutOfStock',
+                url: `${origin}/listing/${listing.id}`,
+              },
+            },
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: `${origin}/` },
+                {
+                  '@type': 'ListItem',
+                  position: 2,
+                  name: cluster?.name ?? 'Sikkim',
+                  item: `${origin}/explore?cluster=${listing.clusterId}`,
+                },
+                {
+                  '@type': 'ListItem',
+                  position: 3,
+                  name: listing.title,
+                  item: `${origin}/listing/${listing.id}`,
+                },
+              ],
+            },
+          ],
+        }}
+      />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {/* Top Breadcrumb + 99acres Summary Header */}
         <div className="mb-6 space-y-4">
@@ -359,6 +430,8 @@ export function ListingDetail() {
               <img
                 src={listing.imageUrl}
                 alt={listing.title}
+                fetchPriority="high"
+                decoding="async"
                 referrerPolicy="no-referrer"
                 className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
               />
@@ -387,6 +460,8 @@ export function ListingDetail() {
                       <img
                         src={src}
                         alt={`${listing.title} view ${idx + 2}`}
+                        loading="lazy"
+                        decoding="async"
                         referrerPolicy="no-referrer"
                         className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                       />
@@ -556,12 +631,18 @@ export function ListingDetail() {
               <h2 className="font-serif text-xl sm:text-2xl font-semibold text-[#0B1A30]">
                 Location &amp; valley pin
               </h2>
-              <PropertyMap
-                latitude={listing.latitude}
-                longitude={listing.longitude}
-                title={listing.title}
-                locality={listing.locality}
-              />
+              <Suspense
+                fallback={
+                  <div className="w-full h-64 sm:h-72 rounded-xl bg-[#F3F2EC] border border-[#0B1A30]/12 animate-pulse" />
+                }
+              >
+                <PropertyMap
+                  latitude={listing.latitude}
+                  longitude={listing.longitude}
+                  title={listing.title}
+                  locality={listing.locality}
+                />
+              </Suspense>
             </section>
 
             {/* Local Host Profile */}

@@ -52,6 +52,8 @@ export interface PropertyVerificationRecord {
   reviewedByAgentId?: string;
   reviewedByAgentName?: string;
   reviewedAt?: string;
+  assignedToId?: string;
+  assignedToName?: string;
   rejectionReason?: string;
   verificationNotes: string;
 }
@@ -189,6 +191,8 @@ export interface SupportTicket {
   subject: string;
   message: string;
   status: 'open' | 'in_review' | 'resolved';
+  assignedToId?: string;
+  assignedToName?: string;
   createdAt: string;
 }
 
@@ -279,16 +283,16 @@ export const ROLE_META: Record<
     shortTag: 'Owner / PG',
   },
   admin: {
-    label: 'Admin / Founder',
-    badge: 'Full control',
-    responsibility: 'Platform governance, approvals, staff, revenue & commissions',
-    shortTag: 'Founder',
+    label: 'Partner A · Supply & Governance',
+    badge: 'Supply & Revenue',
+    responsibility: 'Listing verification, KYC & deed checks, publishing, settlements & audit',
+    shortTag: 'Partner A · Admin',
   },
   ops_manager: {
-    label: 'Operations Manager',
-    badge: 'Daily operations',
-    responsibility: 'Assign leads, monitor follow-ups, visits & verification queues',
-    shortTag: 'Ops Manager',
+    label: 'Partner B · Client CRM & Visits',
+    badge: 'Client & Visits',
+    responsibility: 'Inbound enquiries, client calls, site visit scheduling, deals & support',
+    shortTag: 'Partner B · CRM',
   },
   verification_agent: {
     label: 'Verification Agent',

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ListingBlock } from '../components/market/ListingBlock';
 import { ClipReveal } from '../components/motion/LusionPrimitives';
+import { SeoHead } from '../components/SeoHead';
 import { useMarketplace } from '../context/MarketplaceContext';
 
 export function Saved() {
@@ -9,6 +10,12 @@ export function Saved() {
 
   return (
     <main className="min-h-screen bg-[#FAFAF7] py-10 pb-20">
+      <SeoHead
+        title="Saved Shortlist | Azure Squid Properties"
+        description="Compare your saved homestays, workation rooms, student PGs, and properties across Sikkim and Darjeeling."
+        canonicalPath="/saved"
+        noindex
+      />
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         <div>
           <p className="font-mono text-[11px] font-normal uppercase tracking-[0.16em] text-[#1155CC] mb-1.5">

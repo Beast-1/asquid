@@ -13,6 +13,9 @@ export function AzureSquidMark({ className = 'w-12 h-12', inverted = false }: Sq
       <img
         src="/assets/brand/squid-mark.png"
         alt="Azure Squid logo"
+        width={56}
+        height={56}
+        decoding="async"
         className="w-full h-full object-contain"
       />
     </span>

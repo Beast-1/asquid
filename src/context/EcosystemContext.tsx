@@ -38,7 +38,18 @@ export function EcosystemProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    loadWorkspace(actorId);
+    const isDashboardRoute =
+      typeof window !== 'undefined' && window.location.pathname.startsWith('/dashboard');
+    if (isDashboardRoute) {
+      loadWorkspace(actorId);
+      return;
+    }
+    if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(() => loadWorkspace(actorId), { timeout: 1200 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(() => loadWorkspace(actorId), 400);
+    return () => window.clearTimeout(timer);
   }, [actorId, loadWorkspace]);
 
   const switchDemoUser = useCallback(

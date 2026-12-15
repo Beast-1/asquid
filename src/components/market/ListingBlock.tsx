@@ -156,7 +156,7 @@ export function ListingBlock({
     <motion.article
       whileHover={{ y: -4 }}
       transition={{ type: 'spring', stiffness: 320, damping: 24 }}
-      className="group bg-[#FAFAF7]/80 backdrop-blur-md border border-[#0B1A30]/10 rounded-2xl overflow-hidden flex flex-col transition-shadow duration-200 hover:shadow-lg hover:border-[#0088FF]/45"
+      className="group bg-white/95 border border-[#0B1A30]/10 rounded-2xl overflow-hidden flex flex-col shadow-[0_10px_30px_-18px_rgba(11,26,48,0.14)] transition-shadow duration-200 hover:shadow-[0_18px_38px_-18px_rgba(11,26,48,0.2)] hover:border-[#0088FF]/45"
     >
       <div className="relative bg-[#0B1A30]">
         <PhotoCarousel
@@ -202,7 +202,7 @@ export function ListingBlock({
           </h3>
 
           <div className="pt-0.5 flex items-baseline justify-between gap-3">
-            <p className="text-xs font-mono tabular-nums text-[#5A687A] truncate">
+            <p className="text-xs text-[#5A687A] tabular-nums truncate">
               {keySpecs}
             </p>
 
