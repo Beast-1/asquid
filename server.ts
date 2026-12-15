@@ -3,62 +3,153 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import express from 'express';
 import { createServer as createViteServer } from 'vite';
-import { INITIAL_PROPERTIES } from './src/data/sikkimProperties.ts';
 import { INITIAL_DEMANDS } from './src/data/sikkimDemands.ts';
+import {
+  buildCustomerSteps,
+  buildInitialManagedProperties,
+  DEMO_USERS,
+  INITIAL_APPOINTMENTS,
+  INITIAL_AUDIT_LOGS,
+  INITIAL_CRM_LEADS,
+  INITIAL_DEALS,
+  INITIAL_ECOSYSTEM_USERS,
+  INITIAL_NOTIFICATIONS,
+  INITIAL_SUPPORT_TICKETS,
+  inferListingType,
+} from './src/data/ecosystemSeed.ts';
 import type { DemandItem, PropertyListing, WhatsAppInquiryRecord } from './src/types/property.ts';
+import type {
+  AppointmentRecord,
+  AuditLogEntry,
+  CrmEnquiryLead,
+  CrmLeadStage,
+  DealRecord,
+  EcosystemUser,
+  ListingWorkflowType,
+  ManagedProperty,
+  NotificationItem,
+  OwnerLimitedVisitRequest,
+  OwnerPropertySummary,
+  SupportTicket,
+  UserRole,
+  WorkspaceBootstrapPayload,
+} from './src/types/ecosystem.ts';
 
 interface LocalD1Store {
-  listings: PropertyListing[];
+  listings: ManagedProperty[];
   demands: DemandItem[];
   inquiries: WhatsAppInquiryRecord[];
   savedBySession: Record<string, string[]>;
   reports: Array<{ id: string; listingId: string; reason: string; details: string; createdAt: string }>;
+  users: EcosystemUser[];
+  leads: CrmEnquiryLead[];
+  appointments: AppointmentRecord[];
+  deals: DealRecord[];
+  notifications: NotificationItem[];
+  supportTickets: SupportTicket[];
+  auditLogs: AuditLogEntry[];
+  enquiryCounter: number;
 }
 
 const DATA_DIR = path.resolve(process.cwd(), '.data');
 const DB_FILE = path.join(DATA_DIR, 'sikkim-d1.json');
+
+function seedStore(): LocalD1Store {
+  return {
+    listings: buildInitialManagedProperties(),
+    demands: INITIAL_DEMANDS,
+    inquiries: [],
+    savedBySession: {},
+    reports: [],
+    users: INITIAL_ECOSYSTEM_USERS,
+    leads: INITIAL_CRM_LEADS,
+    appointments: INITIAL_APPOINTMENTS,
+    deals: INITIAL_DEALS,
+    notifications: INITIAL_NOTIFICATIONS,
+    supportTickets: INITIAL_SUPPORT_TICKETS,
+    auditLogs: INITIAL_AUDIT_LOGS,
+    enquiryCounter: 126,
+  };
+}
 
 function loadStore(): LocalD1Store {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   if (!fs.existsSync(DB_FILE)) {
-    const initial: LocalD1Store = {
-      listings: INITIAL_PROPERTIES,
-      demands: INITIAL_DEMANDS,
-      inquiries: [],
-      savedBySession: {},
-      reports: [],
-    };
+    const initial = seedStore();
     fs.writeFileSync(DB_FILE, JSON.stringify(initial, null, 2), 'utf8');
     return initial;
   }
   try {
     const raw = fs.readFileSync(DB_FILE, 'utf8');
     const parsed = JSON.parse(raw) as Partial<LocalD1Store>;
-    const existingListings = parsed.listings && parsed.listings.length > 0 ? parsed.listings : [];
-    const byId = new Map(existingListings.map((item) => [item.id, item]));
-    const mergedListings: PropertyListing[] = INITIAL_PROPERTIES.map((seed) => byId.get(seed.id) ?? seed);
+    const defaults = seedStore();
+
+    const seedById = new Map(defaults.listings.map((item) => [item.id, item]));
+    const existingListings = Array.isArray(parsed.listings) ? parsed.listings : [];
+    const existingById = new Map(existingListings.map((item) => [item.id, item]));
+
+    const mergedListings: ManagedProperty[] = defaults.listings.map((seed) => {
+      const existing = existingById.get(seed.id);
+      if (!existing) return seed;
+      return {
+        ...seed,
+        ...existing,
+        listingType: existing.listingType ?? seed.listingType,
+        ownerId: existing.ownerId ?? seed.ownerId,
+        approvalStatus: existing.approvalStatus ?? seed.approvalStatus,
+        verification: existing.verification ?? seed.verification,
+      };
+    });
+
     for (const item of existingListings) {
-      if (!INITIAL_PROPERTIES.some((seed) => seed.id === item.id)) {
-        mergedListings.push(item);
+      if (!seedById.has(item.id)) {
+        mergedListings.push({
+          ...item,
+          listingType: item.listingType ?? inferListingType(item),
+          ownerId: item.ownerId ?? 'usr-own-1',
+          approvalStatus: item.approvalStatus ?? 'approved',
+          verification: item.verification ?? {
+            propertyId: item.id,
+            ownerId: item.ownerId ?? 'usr-own-1',
+            ownerKycStatus: 'verified',
+            addressVerified: true,
+            ownershipDocStatus: 'verified',
+            docReference: 'Owner Submitted Record',
+            verificationNotes: 'Seeded record',
+          },
+        });
       }
     }
+
     return {
       listings: mergedListings,
-      demands: parsed.demands && parsed.demands.length > 0 ? parsed.demands : INITIAL_DEMANDS,
+      demands: parsed.demands && parsed.demands.length > 0 ? parsed.demands : defaults.demands,
       inquiries: parsed.inquiries ?? [],
       savedBySession: parsed.savedBySession ?? {},
       reports: parsed.reports ?? [],
+      users: parsed.users && parsed.users.length > 0 ? parsed.users : defaults.users,
+      leads: parsed.leads && parsed.leads.length > 0 ? parsed.leads : defaults.leads,
+      appointments:
+        parsed.appointments && parsed.appointments.length > 0
+          ? parsed.appointments
+          : defaults.appointments,
+      deals: parsed.deals && parsed.deals.length > 0 ? parsed.deals : defaults.deals,
+      notifications:
+        parsed.notifications && parsed.notifications.length > 0
+          ? parsed.notifications
+          : defaults.notifications,
+      supportTickets:
+        parsed.supportTickets && parsed.supportTickets.length > 0
+          ? parsed.supportTickets
+          : defaults.supportTickets,
+      auditLogs:
+        parsed.auditLogs && parsed.auditLogs.length > 0 ? parsed.auditLogs : defaults.auditLogs,
+      enquiryCounter: typeof parsed.enquiryCounter === 'number' ? parsed.enquiryCounter : 126,
     };
   } catch {
-    return {
-      listings: INITIAL_PROPERTIES,
-      demands: INITIAL_DEMANDS,
-      inquiries: [],
-      savedBySession: {},
-      reports: [],
-    };
+    return seedStore();
   }
 }
 
@@ -69,6 +160,151 @@ function saveStore(store: LocalD1Store): void {
   fs.writeFileSync(DB_FILE, JSON.stringify(store, null, 2), 'utf8');
 }
 
+function resolveActor(req: express.Request, store: LocalD1Store): EcosystemUser {
+  const headerUserId = String(req.header('x-asquid-user-id') || '').trim();
+  const headerRole = String(req.header('x-asquid-role') || '').trim() as UserRole;
+
+  if (headerUserId) {
+    const byId = store.users.find((u) => u.id === headerUserId);
+    if (byId) return byId;
+  }
+  if (headerRole) {
+    const byRole = store.users.find((u) => u.role === headerRole);
+    if (byRole) return byRole;
+  }
+  return DEMO_USERS[0];
+}
+
+// Public API sanitizer: strictly removes private owner phone numbers & internal ops data
+function sanitizeListingForPublic(item: ManagedProperty): PropertyListing {
+  return {
+    id: item.id,
+    slug: item.slug,
+    title: item.title,
+    subtitle: item.subtitle,
+    category: item.category,
+    vertical: item.vertical,
+    clusterId: item.clusterId,
+    locality: item.locality,
+    subLocality: item.subLocality,
+    elevationFt: item.elevationFt,
+    rate: item.rate,
+    cadence: item.cadence,
+    securityDeposit: item.securityDeposit,
+    depositNote: item.depositNote,
+    minimumStay: item.minimumStay,
+    capacityLabel: item.capacityLabel,
+    bedrooms: item.bedrooms,
+    areaSqFt: item.areaSqFt,
+    distanceTag: item.distanceTag,
+    mealsIncluded: item.mealsIncluded,
+    zeroBrokerage: item.zeroBrokerage,
+    plotSizeLabel: item.plotSizeLabel,
+    roadAccess: item.roadAccess,
+    docsStatus: item.docsStatus,
+    renovationPotential: item.renovationPotential,
+    imageUrl: item.imageUrl,
+    secondaryImages: item.secondaryImages,
+    amenities: item.amenities,
+    fiberSpeedMbps: item.fiberSpeedMbps,
+    trustBadges: item.trustBadges,
+    host: {
+      ...item.host,
+      whatsappNumber: '', // Redacted: customers enquire via Asquid Operations CRM
+    },
+    houseRules: item.houseRules,
+    permitNote: item.permitNote,
+    transitDistance: item.transitDistance,
+    description: item.description,
+    latitude: item.latitude,
+    longitude: item.longitude,
+    status: item.status,
+    featured: item.featured,
+    createdAt: item.createdAt,
+  };
+}
+
+// Customer sanitizer: strips internal CRM timeline, owner private phone/name, and internal notes
+function sanitizeLeadForCustomer(lead: CrmEnquiryLead): CrmEnquiryLead {
+  return {
+    id: lead.id,
+    enquiryCode: lead.enquiryCode,
+    createdAt: lead.createdAt,
+    updatedAt: lead.updatedAt,
+    propertyId: lead.propertyId,
+    propertyTitle: lead.propertyTitle,
+    locality: lead.locality,
+    clusterId: lead.clusterId,
+    listingType: lead.listingType,
+    inquiryType: lead.inquiryType,
+    preferredDate: lead.preferredDate,
+    durationLabel: lead.durationLabel,
+    guestsCount: lead.guestsCount,
+    customerNotes: lead.customerNotes,
+    stage: lead.stage,
+    assignedAgentId: lead.assignedAgentId,
+    assignedAgentName: lead.assignedAgentName,
+    matchedPropertyIds: lead.matchedPropertyIds,
+    customerId: lead.customerId,
+    customerName: lead.customerName,
+    ownerId: '',
+    customerSteps: buildCustomerSteps(lead.stage),
+  };
+}
+
+function sanitizeAppointmentForCustomer(apt: AppointmentRecord): AppointmentRecord {
+  return {
+    id: apt.id,
+    leadId: apt.leadId,
+    enquiryCode: apt.enquiryCode,
+    propertyId: apt.propertyId,
+    propertyTitle: apt.propertyTitle,
+    locality: apt.locality,
+    proposedDate: apt.proposedDate,
+    proposedSlot: apt.proposedSlot,
+    status: apt.status,
+    ownerNote: apt.ownerNote,
+    customerId: apt.customerId,
+  };
+}
+
+function appendAudit(
+  store: LocalD1Store,
+  actor: EcosystemUser,
+  action: string,
+  targetId: string,
+  details: string
+) {
+  store.auditLogs.unshift({
+    id: `aud-${crypto.randomUUID().slice(0, 8)}`,
+    timestamp: new Date().toISOString(),
+    actorId: actor.id,
+    actorName: actor.name,
+    actorRole: actor.role,
+    action,
+    targetId,
+    details,
+  });
+}
+
+function pushNotification(
+  store: LocalD1Store,
+  userId: string,
+  title: string,
+  body: string,
+  category: NotificationItem['category']
+) {
+  store.notifications.unshift({
+    id: `notif-${crypto.randomUUID().slice(0, 8)}`,
+    userId,
+    title,
+    body,
+    createdAt: new Date().toISOString(),
+    read: false,
+    category,
+  });
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json());
@@ -76,6 +312,8 @@ async function startServer() {
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, engine: 'cloudflare-d1-local-bridge' });
   });
+
+  // ── Public Marketplace Routes (Only approved + active listings, PII stripped) ──
 
   app.get('/api/listings', (req, res) => {
     const store = loadStore();
@@ -85,31 +323,33 @@ async function startServer() {
     const cadence = String(req.query.cadence || 'all');
     const q = String(req.query.q || '').trim().toLowerCase();
 
-    const items = store.listings.filter((item) => {
-      if (item.status !== 'Active') return false;
-      if (category !== 'all' && item.category !== category) return false;
-      if (cluster !== 'all' && item.clusterId !== cluster) return false;
-      if (locality !== 'all' && item.locality.toLowerCase() !== locality.toLowerCase()) return false;
-      if (cadence !== 'all' && item.cadence !== cadence) return false;
-      if (q) {
-        const haystack = [
-          item.title,
-          item.subtitle,
-          item.locality,
-          item.subLocality ?? '',
-          item.host.name,
-          item.distanceTag ?? '',
-          item.plotSizeLabel ?? '',
-          item.roadAccess ?? '',
-          item.docsStatus ?? '',
-          item.description,
-        ]
-          .join(' ')
-          .toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
-      return true;
-    });
+    const items = store.listings
+      .filter((item) => {
+        if (item.status !== 'Active' || item.approvalStatus !== 'approved') return false;
+        if (category !== 'all' && item.category !== category) return false;
+        if (cluster !== 'all' && item.clusterId !== cluster) return false;
+        if (locality !== 'all' && item.locality.toLowerCase() !== locality.toLowerCase()) return false;
+        if (cadence !== 'all' && item.cadence !== cadence) return false;
+        if (q) {
+          const haystack = [
+            item.title,
+            item.subtitle,
+            item.locality,
+            item.subLocality ?? '',
+            item.host.headline,
+            item.distanceTag ?? '',
+            item.plotSizeLabel ?? '',
+            item.roadAccess ?? '',
+            item.docsStatus ?? '',
+            item.description,
+          ]
+            .join(' ')
+            .toLowerCase();
+          if (!haystack.includes(q)) return false;
+        }
+        return true;
+      })
+      .map(sanitizeListingForPublic);
 
     res.json({ items });
   });
@@ -118,21 +358,31 @@ async function startServer() {
     const store = loadStore();
     const id = req.params.id;
     const item = store.listings.find((l) => l.id === id || l.slug === id);
-    if (!item) {
+    if (!item || item.approvalStatus !== 'approved') {
       res.status(404).json({ error: 'Listing not found' });
       return;
     }
     const similar = store.listings
-      .filter((l) => l.id !== item.id && l.status === 'Active' && (l.clusterId === item.clusterId || l.category === item.category))
-      .slice(0, 6);
-    res.json({ item, similar });
+      .filter(
+        (l) =>
+          l.id !== item.id &&
+          l.status === 'Active' &&
+          l.approvalStatus === 'approved' &&
+          (l.clusterId === item.clusterId || l.category === item.category)
+      )
+      .slice(0, 6)
+      .map(sanitizeListingForPublic);
+    res.json({ item: sanitizeListingForPublic(item), similar });
   });
 
   app.get('/api/places', (_req, res) => {
     const store = loadStore();
-    const grouped = new Map<string, { locality: string; clusterId: string; category: string; cadence: string; count: number }>();
+    const grouped = new Map<
+      string,
+      { locality: string; clusterId: string; category: string; cadence: string; count: number }
+    >();
     for (const l of store.listings) {
-      if (l.status !== 'Active') continue;
+      if (l.status !== 'Active' || l.approvalStatus !== 'approved') continue;
       const key = `${l.locality}::${l.clusterId}::${l.category}::${l.cadence}`;
       const existing = grouped.get(key);
       if (existing) {
@@ -160,6 +410,7 @@ async function startServer() {
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .map((d) => ({
         ...d,
+        whatsappNumber: undefined, // Redacted from public listing; coordinated via Asquid Ops
         sessionKey: sessionKey && d.sessionKey === sessionKey ? d.sessionKey : undefined,
       }));
 
@@ -191,7 +442,7 @@ async function startServer() {
     };
     store.demands.unshift(newDemand);
     saveStore(store);
-    res.status(201).json({ demand: newDemand });
+    res.status(201).json({ demand: { ...newDemand, whatsappNumber: undefined } });
   });
 
   app.patch('/api/demands/:id', (req, res) => {
@@ -206,30 +457,6 @@ async function startServer() {
     store.demands[idx].status = status === 'fulfilled' ? 'fulfilled' : 'closed';
     saveStore(store);
     res.json({ ok: true });
-  });
-
-  app.post('/api/inquiries', (req, res) => {
-    const store = loadStore();
-    const body = req.body as Partial<WhatsAppInquiryRecord>;
-    if (!body.listingId || !body.guestName) {
-      res.status(400).json({ error: 'Listing ID and guest name are required.' });
-      return;
-    }
-    const record: WhatsAppInquiryRecord = {
-      id: `wa-${crypto.randomUUID().slice(0, 8)}`,
-      listingId: String(body.listingId),
-      guestName: String(body.guestName).slice(0, 80),
-      guestWhatsapp: String(body.guestWhatsapp || '').slice(0, 20),
-      inquiryType: body.inquiryType || 'Book Stay Dates',
-      checkInDate: String(body.checkInDate || ''),
-      durationLabel: String(body.durationLabel || ''),
-      guestsCount: Number(body.guestsCount || 1),
-      notes: String(body.notes || '').slice(0, 400),
-      createdAt: new Date().toISOString(),
-    };
-    store.inquiries.unshift(record);
-    saveStore(store);
-    res.status(201).json({ inquiry: record });
   });
 
   app.get('/api/saved', (req, res) => {
@@ -255,7 +482,11 @@ async function startServer() {
 
   app.post('/api/reports', (req, res) => {
     const store = loadStore();
-    const { listingId, reason, details } = req.body as { listingId?: string; reason?: string; details?: string };
+    const { listingId, reason, details } = req.body as {
+      listingId?: string;
+      reason?: string;
+      details?: string;
+    };
     const report = {
       id: `rep-${crypto.randomUUID().slice(0, 8)}`,
       listingId: String(listingId || ''),
@@ -266,6 +497,983 @@ async function startServer() {
     store.reports.unshift(report);
     saveStore(store);
     res.status(201).json({ ok: true, id: report.id });
+  });
+
+  // ── Central Managed Enquiry Submission ("Enquire Now" -> Asquid CRM) ──
+
+  function createCrmEnquiryFromRequest(
+    store: LocalD1Store,
+    actor: EcosystemUser,
+    body: {
+      listingId?: string;
+      guestName?: string;
+      guestWhatsapp?: string;
+      inquiryType?: string;
+      checkInDate?: string;
+      durationLabel?: string;
+      guestsCount?: number;
+      notes?: string;
+    }
+  ): { lead: CrmEnquiryLead; error?: string } {
+    const property = store.listings.find((l) => l.id === body.listingId || l.slug === body.listingId);
+    if (!property) {
+      return { lead: null as unknown as CrmEnquiryLead, error: 'Selected property could not be found.' };
+    }
+
+    store.enquiryCounter += 1;
+    const padded = String(store.enquiryCounter).padStart(5, '0');
+    const enquiryCode = `ASQ-2026-${padded}`;
+    const owner = store.users.find((u) => u.id === property.ownerId);
+    const defaultAgent = store.users.find((u) => u.role === 'sales_agent');
+    const now = new Date().toISOString();
+
+    const customerId = actor.role === 'customer' ? actor.id : 'usr-cust-1';
+    const customerName = String(body.guestName || actor.name || 'Guest').slice(0, 80);
+    const customerPhone = String(body.guestWhatsapp || actor.phone || '').slice(0, 24);
+
+    const lead: CrmEnquiryLead = {
+      id: `lead-${crypto.randomUUID().slice(0, 8)}`,
+      enquiryCode,
+      createdAt: now,
+      updatedAt: now,
+      propertyId: property.id,
+      propertyTitle: property.title,
+      locality: property.locality,
+      clusterId: property.clusterId,
+      listingType: property.listingType,
+      inquiryType: String(body.inquiryType || 'Managed Enquiry'),
+      preferredDate: String(body.checkInDate || ''),
+      durationLabel: String(body.durationLabel || property.minimumStay || 'Flexible'),
+      guestsCount: Number(body.guestsCount || 1),
+      customerNotes: String(body.notes || '').slice(0, 400),
+      stage: 'enquiry_received',
+      followUpDueAt: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
+      assignedAgentId: defaultAgent?.id,
+      assignedAgentName: defaultAgent?.name,
+      matchedPropertyIds: [property.id],
+      customerId,
+      customerName,
+      customerPhone,
+      customerEmail: actor.role === 'customer' ? actor.email : 'guest@azuresquid.demo',
+      ownerId: property.ownerId,
+      ownerName: owner?.name || property.host.name,
+      ownerPhone: owner?.phone || property.host.whatsappNumber,
+      internalTimeline: [
+        {
+          id: `act-${crypto.randomUUID().slice(0, 8)}`,
+          timestamp: now,
+          actorId: customerId,
+          actorName: customerName,
+          actorRole: 'customer',
+          kind: 'status_change',
+          summary: `Submitted ${enquiryCode} for ${property.title}. Routed to Asquid Operations CRM.`,
+          internalOnly: false,
+        },
+        ...(defaultAgent
+          ? [
+              {
+                id: `act-${crypto.randomUUID().slice(0, 8)}`,
+                timestamp: now,
+                actorId: 'usr-ops-1',
+                actorName: 'Asquid Auto-Router',
+                actorRole: 'ops_manager' as UserRole,
+                kind: 'assignment' as const,
+                summary: `Auto-queued to ${defaultAgent.name} (${defaultAgent.title}).`,
+                internalOnly: true,
+              },
+            ]
+          : []),
+      ],
+      customerSteps: buildCustomerSteps('enquiry_received'),
+    };
+
+    store.leads.unshift(lead);
+    pushNotification(
+      store,
+      customerId,
+      `Enquiry received · ${enquiryCode}`,
+      `Your enquiry for ${property.title} is now in Asquid Operations. An advisor will contact you shortly.`,
+      'enquiry'
+    );
+    pushNotification(
+      store,
+      property.ownerId,
+      `New enquiry logged for ${property.title}`,
+      `Asquid Operations received a new buyer/tenant enquiry and is qualifying requirements before scheduling a visit.`,
+      'enquiry'
+    );
+    if (defaultAgent) {
+      pushNotification(
+        store,
+        defaultAgent.id,
+        `New Lead Assigned · ${enquiryCode}`,
+        `${customerName} enquired on ${property.title} (${property.locality}).`,
+        'enquiry'
+      );
+    }
+    appendAudit(store, actor, 'CREATE_ENQUIRY', enquiryCode, `Created CRM lead ${enquiryCode} for ${property.id}`);
+    saveStore(store);
+
+    return { lead };
+  }
+
+  app.post('/api/enquiries', (req, res) => {
+    const store = loadStore();
+    const actor = resolveActor(req, store);
+    const body = req.body as Record<string, unknown>;
+    if (!body.listingId || !body.guestName || String(body.guestName).trim().length < 2) {
+      res.status(400).json({ error: 'Property and your name are required.' });
+      return;
+    }
+    const { lead, error } = createCrmEnquiryFromRequest(store, actor, {
+      listingId: String(body.listingId),
+      guestName: String(body.guestName),
+      guestWhatsapp: String(body.guestWhatsapp || ''),
+      inquiryType: String(body.inquiryType || 'Managed Enquiry'),
+      checkInDate: String(body.checkInDate || ''),
+      durationLabel: String(body.durationLabel || ''),
+      guestsCount: Number(body.guestsCount || 1),
+      notes: String(body.notes || ''),
+    });
+    if (error) {
+      res.status(404).json({ error });
+      return;
+    }
+    res.status(201).json({ lead: sanitizeLeadForCustomer(lead) });
+  });
+
+  // Legacy endpoint alias routes cleanly into CRM leads too
+  app.post('/api/inquiries', (req, res) => {
+    const store = loadStore();
+    const actor = resolveActor(req, store);
+    const body = req.body as Partial<WhatsAppInquiryRecord>;
+    if (!body.listingId || !body.guestName) {
+      res.status(400).json({ error: 'Listing ID and guest name are required.' });
+      return;
+    }
+    const { lead, error } = createCrmEnquiryFromRequest(store, actor, body);
+    if (error) {
+      res.status(404).json({ error });
+      return;
+    }
+    res.status(201).json({ inquiry: { id: lead.id, enquiryCode: lead.enquiryCode, createdAt: lead.createdAt }, lead: sanitizeLeadForCustomer(lead) });
+  });
+
+  // ── Role-Scoped Workspace Bootstrap (Enforces Strict Server-Side Field Redaction) ──
+
+  app.get('/api/workspace/bootstrap', (req, res) => {
+    const store = loadStore();
+    const actor = resolveActor(req, store);
+    const sessionKey = String(req.query.sessionKey || '');
+    const savedIds = sessionKey ? store.savedBySession[sessionKey] ?? [] : [];
+
+    const notifications = store.notifications.filter((n) => n.userId === actor.id);
+    const supportTickets =
+      actor.role === 'admin' || actor.role === 'ops_manager'
+        ? store.supportTickets
+        : store.supportTickets.filter((t) => t.userId === actor.id);
+
+    const payload: WorkspaceBootstrapPayload = {
+      actor,
+      availableDemoUsers: DEMO_USERS,
+      notifications,
+      supportTickets,
+    };
+
+    if (actor.role === 'customer') {
+      const customerLeads = store.leads
+        .filter((l) => l.customerId === actor.id)
+        .map(sanitizeLeadForCustomer);
+      const customerApts = store.appointments
+        .filter((a) => a.customerId === actor.id)
+        .map(sanitizeAppointmentForCustomer);
+      const recommended = store.listings
+        .filter((l) => l.status === 'Active' && l.approvalStatus === 'approved')
+        .slice(0, 6)
+        .map(sanitizeListingForPublic);
+
+      payload.customerData = {
+        enquiries: customerLeads,
+        appointments: customerApts,
+        recommendedProperties: recommended,
+        savedIds,
+      };
+    } else if (actor.role === 'owner') {
+      const ownerProperties = store.listings.filter((l) => l.ownerId === actor.id);
+      const propSummaries: OwnerPropertySummary[] = ownerProperties.map((prop) => {
+        const aggEnquiries = store.leads.filter((l) => l.propertyId === prop.id).length;
+        const upcomingVisits = store.appointments.filter(
+          (a) =>
+            a.propertyId === prop.id &&
+            (a.status === 'pending_owner' || a.status === 'confirmed')
+        ).length;
+        return {
+          property: {
+            ...prop,
+            verification: {
+              ...prop.verification,
+            },
+          },
+          aggregateEnquiriesCount: aggEnquiries,
+          upcomingVisitsCount: upcomingVisits,
+        };
+      });
+
+      const ownerPropIds = new Set(ownerProperties.map((p) => p.id));
+      // Strictly strip customerName & customerPhone from owner visit requests!
+      const visitRequests: OwnerLimitedVisitRequest[] = store.appointments
+        .filter((a) => ownerPropIds.has(a.propertyId))
+        .map((a) => ({
+          id: a.id,
+          enquiryCode: a.enquiryCode,
+          propertyId: a.propertyId,
+          propertyTitle: a.propertyTitle,
+          locality: a.locality,
+          proposedDate: a.proposedDate,
+          proposedSlot: a.proposedSlot,
+          status: a.status,
+          ownerNote: a.ownerNote,
+        }));
+
+      payload.ownerData = {
+        properties: propSummaries,
+        visitRequests,
+        metrics: {
+          totalSubmitted: ownerProperties.length,
+          activeCount: ownerProperties.filter(
+            (p) => p.approvalStatus === 'approved' && p.status === 'Active'
+          ).length,
+          pendingVerificationCount: ownerProperties.filter(
+            (p) =>
+              p.approvalStatus === 'pending_verification' ||
+              p.approvalStatus === 'pending_admin_approval' ||
+              p.approvalStatus === 'changes_requested'
+          ).length,
+          inactiveOrClosedCount: ownerProperties.filter(
+            (p) =>
+              p.status !== 'Active' ||
+              p.approvalStatus === 'rented_or_sold' ||
+              p.approvalStatus === 'suspended' ||
+              p.approvalStatus === 'rejected'
+          ).length,
+          totalEnquiriesAggregate: propSummaries.reduce(
+            (acc, p) => acc + p.aggregateEnquiriesCount,
+            0
+          ),
+          upcomingVisitsCount: visitRequests.filter(
+            (v) => v.status === 'pending_owner' || v.status === 'confirmed'
+          ).length,
+        },
+      };
+    } else if (actor.role === 'verification_agent') {
+      // Verification Agent: properties + verification records ONLY. No customer phone/conversations or commission financials!
+      payload.opsData = {
+        properties: store.listings,
+        verifications: store.listings.map((l) => l.verification),
+        leads: [],
+        appointments: [],
+        agents: [],
+        owners: store.users.filter((u) => u.role === 'owner'),
+      };
+    } else if (actor.role === 'sales_agent') {
+      // Sales Agent: assigned & new leads + appointments + approved properties for matching. No staff config or revenue reports.
+      const visibleLeads = store.leads.filter(
+        (l) => !l.assignedAgentId || l.assignedAgentId === actor.id
+      );
+      const visibleLeadIds = new Set(visibleLeads.map((l) => l.id));
+      payload.opsData = {
+        properties: store.listings,
+        verifications: [],
+        leads: visibleLeads,
+        appointments: store.appointments.filter((a) => visibleLeadIds.has(a.leadId)),
+        agents: store.users.filter((u) => u.role === 'sales_agent'),
+        deals: store.deals.filter((d) => visibleLeadIds.has(d.leadId)),
+      };
+    } else if (actor.role === 'ops_manager') {
+      // Operations Manager: all leads, assignments, appointments, properties & verification monitoring. No financial commissions or staff permissions!
+      payload.opsData = {
+        properties: store.listings,
+        verifications: store.listings.map((l) => l.verification),
+        leads: store.leads,
+        appointments: store.appointments,
+        agents: store.users.filter(
+          (u) => u.role === 'sales_agent' || u.role === 'verification_agent'
+        ),
+        customers: store.users.filter((u) => u.role === 'customer'),
+        owners: store.users.filter((u) => u.role === 'owner'),
+        auditLogs: store.auditLogs.slice(0, 40),
+        reports: store.reports,
+      };
+    } else if (actor.role === 'admin') {
+      // Admin / Founder: Full command center
+      payload.opsData = {
+        properties: store.listings,
+        verifications: store.listings.map((l) => l.verification),
+        leads: store.leads,
+        appointments: store.appointments,
+        agents: store.users.filter(
+          (u) => u.role === 'sales_agent' || u.role === 'verification_agent' || u.role === 'ops_manager'
+        ),
+        customers: store.users.filter((u) => u.role === 'customer'),
+        owners: store.users.filter((u) => u.role === 'owner'),
+        deals: store.deals,
+        auditLogs: store.auditLogs,
+        reports: store.reports,
+        allUsers: store.users,
+      };
+    }
+
+    res.json(payload);
+  });
+
+  // ── Owner Endpoints (Inventory submission, PG beds, edit/status requests) ──
+
+  app.post('/api/workspace/properties/submit', (req, res) => {
+    const store = loadStore();
+    const actor = resolveActor(req, store);
+    if (!['owner', 'admin', 'sales_agent'].includes(actor.role)) {
+      res.status(403).json({ error: 'Only property owners or authorized staff can submit listings.' });
+      return;
+    }
+
+    const body = req.body as {
+      title?: string;
+      locality?: string;
+      clusterId?: ManagedProperty['clusterId'];
+      listingType?: ListingWorkflowType;
+      rate?: number;
+      securityDeposit?: number;
+      capacityLabel?: string;
+      description?: string;
+      pgRoomType?: string;
+      pgTotalBeds?: number;
+      pgFoodIncluded?: boolean;
+      pgGenderPreference?: 'Co-living' | 'Boys' | 'Girls';
+      rentalFurnishing?: 'Fully Furnished' | 'Semi-Furnished' | 'Unfurnished';
+      saleOwnershipType?: 'Freehold' | 'Sikkim Subject / Parja' | 'Leasehold';
+      plotSizeLabel?: string;
+      docReference?: string;
+    };
+
+    if (!body.title || String(body.title).trim().length < 4 || !body.rate) {
+      res.status(400).json({ error: 'Title and monthly/nightly/sale price are required.' });
+      return;
+    }
+
+    const listingType: ListingWorkflowType = body.listingType || 'rental';
+    const category: PropertyListing['category'] =
+      listingType === 'pg'
+        ? 'pg'
+        : listingType === 'sale'
+        ? 'plot'
+        : listingType === 'stay'
+        ? 'homestay'
+        : 'residential';
+    const cadence: PropertyListing['cadence'] =
+      listingType === 'sale' ? 'sale' : listingType === 'stay' ? 'night' : 'month';
+
+    const ownerId = actor.role === 'owner' ? actor.id : 'usr-own-1';
+    const newId = `prop-${crypto.randomUUID().slice(0, 8)}`;
+    const now = new Date().toISOString();
+
+    const newProperty: ManagedProperty = {
+      id: newId,
+      slug: newId,
+      title: String(body.title).trim().slice(0, 100),
+      subtitle: `${body.locality || 'Gangtok'} · Submitted by ${actor.name} · Pending Asquid Verification`,
+      category,
+      vertical: listingType === 'stay' ? 'stays' : listingType === 'sale' ? 'sale' : 'monthly',
+      clusterId: body.clusterId || 'east-sikkim',
+      locality: String(body.locality || 'Gangtok').trim(),
+      elevationFt: 5400,
+      rate: Number(body.rate),
+      cadence,
+      securityDeposit: Number(body.securityDeposit || 0),
+      depositNote:
+        cadence === 'sale'
+          ? 'Title verification in progress'
+          : Number(body.securityDeposit || 0) > 0
+          ? `₹${Number(body.securityDeposit).toLocaleString('en-IN')} refundable deposit`
+          : 'Zero security deposit',
+      minimumStay: cadence === 'night' ? '2 nights' : cadence === 'sale' ? 'Immediate transfer' : '6 months',
+      capacityLabel: String(body.capacityLabel || (listingType === 'pg' ? 'Shared & Private Beds' : '2 BHK')).slice(0, 60),
+      imageUrl: store.listings[0].imageUrl,
+      secondaryImages: store.listings[0].secondaryImages,
+      amenities: ['Mountain View', 'High-Speed Fiber Wifi'],
+      trustBadges: ['Verified Local Host'],
+      host: {
+        name: actor.name,
+        town: actor.town,
+        headline: `Hosted by ${actor.name}`,
+        isSuperhost: false,
+        yearsHosting: 1,
+        languages: ['English', 'Hindi', 'Nepali'],
+        whatsappNumber: actor.phone,
+        bio: 'Onboarded via Asquid Owner Portal.',
+        responseTime: 'Coordinated by Asquid Operations',
+      },
+      houseRules: ['Verification pending with Asquid field team'],
+      transitDistance: `${body.locality || 'Gangtok'} access`,
+      description: String(body.description || 'Submitted through Property Owner Dashboard for verification.').slice(0, 500),
+      latitude: 27.3314,
+      longitude: 88.6138,
+      status: 'Seasonal Pause',
+      createdAt: now,
+      listingType,
+      ownerId,
+      approvalStatus: 'pending_verification',
+      verification: {
+        propertyId: newId,
+        ownerId,
+        ownerKycStatus: actor.kycStatus || 'verified',
+        addressVerified: false,
+        ownershipDocStatus: 'pending',
+        docReference: String(body.docReference || 'Submitted via Owner Portal'),
+        verificationNotes: 'Newly submitted listing awaiting verification agent review.',
+      },
+      ...(listingType === 'pg'
+        ? {
+            pgDetails: {
+              roomType: String(body.pgRoomType || 'Twin Sharing'),
+              totalBeds: Number(body.pgTotalBeds || 8),
+              occupiedBeds: 0,
+              foodIncluded: Boolean(body.pgFoodIncluded),
+              genderPreference: body.pgGenderPreference || 'Co-living',
+              occupancyMode: 'Single / Twin',
+            },
+          }
+        : {}),
+      ...(listingType === 'rental'
+        ? {
+            rentalDetails: {
+              furnishing: body.rentalFurnishing || 'Semi-Furnished',
+              leaseDuration: '11 months',
+              depositMonths: 1,
+            },
+          }
+        : {}),
+      ...(listingType === 'sale'
+        ? {
+            saleDetails: {
+              ownershipType: body.saleOwnershipType || 'Sikkim Subject / Parja',
+              areaSqFt: 2400,
+              plotSizeLabel: String(body.plotSizeLabel || '4 Decimals'),
+              propertyStatus: 'Available',
+            },
+          }
+        : {}),
+    };
+
+    store.listings.unshift(newProperty);
+    pushNotification(
+      store,
+      'usr-ver-1',
+      `New property awaiting verification · ${newProperty.title}`,
+      `Submitted by ${actor.name}. Check KYC, address, and ownership records.`,
+      'verification'
+    );
+    appendAudit(store, actor, 'SUBMIT_PROPERTY', newId, `Submitted ${newProperty.title} for verification`);
+    saveStore(store);
+
+    res.status(201).json({ property: newProperty });
+  });
+
+  app.patch('/api/workspace/properties/:id/owner-update', (req, res) => {
+    const store = loadStore();
+    const actor = resolveActor(req, store);
+    const prop = store.listings.find((l) => l.id === req.params.id);
+    if (!prop) {
+      res.status(404).json({ error: 'Property not found' });
+      return;
+    }
+    if (actor.role !== 'admin' && actor.role !== 'ops_manager' && prop.ownerId !== actor.id) {
+      res.status(403).json({ error: 'Forbidden: you can only manage your own property inventory.' });
+      return;
+    }
+
+    const body = req.body as {
+      action: 'update_pg_beds' | 'request_status_change' | 'request_edit' | 'request_removal';
+      occupiedBeds?: number;
+      totalBeds?: number;
+      requestedStatus?: ManagedProperty['pendingStatusRequest'];
+      editSummary?: string;
+    };
+
+    if (body.action === 'update_pg_beds' && prop.pgDetails) {
+      const total = Math.max(1, Number(body.totalBeds ?? prop.pgDetails.totalBeds));
+      const occupied = Math.min(total, Math.max(0, Number(body.occupiedBeds ?? prop.pgDetails.occupiedBeds)));
+      prop.pgDetails.totalBeds = total;
+      prop.pgDetails.occupiedBeds = occupied;
+      appendAudit(store, actor, 'UPDATE_PG_BEDS', prop.id, `Updated beds: ${occupied}/${total} occupied`);
+    } else if (body.action === 'request_status_change' && body.requestedStatus) {
+      prop.pendingStatusRequest = body.requestedStatus;
+      appendAudit(store, actor, 'REQUEST_STATUS_CHANGE', prop.id, `Requested status: ${body.requestedStatus}`);
+      pushNotification(
+        store,
+        'usr-ops-1',
+        `Owner status request · ${prop.title}`,
+        `Owner requested marking listing as "${body.requestedStatus}".`,
+        'verification'
+      );
+    } else if (body.action === 'request_edit' && body.editSummary) {
+      prop.pendingEditSummary = body.editSummary.slice(0, 280);
+      if (prop.approvalStatus === 'approved') {
+        prop.approvalStatus = 'pending_admin_approval';
+      }
+      appendAudit(store, actor, 'REQUEST_LISTING_EDIT', prop.id, `Submitted edit for reapproval: ${prop.pendingEditSummary}`);
+    } else if (body.action === 'request_removal') {
+      prop.pendingStatusRequest = 'Remove Listing';
+      appendAudit(store, actor, 'REQUEST_REMOVAL', prop.id, 'Requested removal of verified listing');
+    }
+
+    saveStore(store);
+    res.json({ property: prop });
+  });
+
+  // ── Owner Visit Request Confirmation (No customer phone exposed) ──
+
+  app.patch('/api/workspace/appointments/:id/owner-response', (req, res) => {
+    const store = loadStore();
+    const actor = resolveActor(req, store);
+    const apt = store.appointments.find((a) => a.id === req.params.id);
+    if (!apt) {
+      res.status(404).json({ error: 'Appointment not found' });
+      return;
+    }
+    const prop = store.listings.find((l) => l.id === apt.propertyId);
+    if (actor.role !== 'admin' && actor.role !== 'ops_manager' && prop?.ownerId !== actor.id) {
+      res.status(403).json({ error: 'Only the property owner or operations staff can respond.' });
+      return;
+    }
+
+    const { decision, ownerNote } = req.body as {
+      decision: 'confirm' | 'reschedule';
+      ownerNote?: string;
+    };
+    apt.status = decision === 'confirm' ? 'confirmed' : 'rescheduled';
+    if (ownerNote) apt.ownerNote = ownerNote.slice(0, 200);
+
+    const lead = store.leads.find((l) => l.id === apt.leadId);
+    if (lead && decision === 'confirm') {
+      lead.stage = 'visit_scheduled';
+      lead.updatedAt = new Date().toISOString();
+      lead.customerSteps = buildCustomerSteps('visit_scheduled');
+      lead.internalTimeline?.push({
+        id: `act-${crypto.randomUUID().slice(0, 8)}`,
+        timestamp: new Date().toISOString(),
+        actorId: actor.id,
+        actorName: actor.name,
+        actorRole: actor.role,
+        kind: 'appointment',
+        summary: `Owner confirmed visit slot (${apt.proposedDate} · ${apt.proposedSlot}).`,
+        internalOnly: true,
+      });
+      pushNotification(
+        store,
+        lead.customerId,
+        `Property visit confirmed · ${lead.enquiryCode}`,
+        `Visit for ${apt.propertyTitle} is confirmed for ${apt.proposedDate} (${apt.proposedSlot}).`,
+        'visit'
+      );
+    }
+
+    appendAudit(store, actor, 'OWNER_VISIT_RESPONSE', apt.id, `Owner marked appointment ${apt.status}`);
+    saveStore(store);
+    res.json({ ok: true, status: apt.status });
+  });
+
+  // ── Verification Agent & Admin Approval Endpoints ──
+
+  app.patch('/api/workspace/verifications/:propertyId', (req, res) => {
+    const store = loadStore();
+    const actor = resolveActor(req, store);
+    if (!['verification_agent', 'admin', 'ops_manager'].includes(actor.role)) {
+      res.status(403).json({ error: 'Verification permissions required.' });
+      return;
+    }
+
+    const prop = store.listings.find((l) => l.id === req.params.propertyId);
+    if (!prop) {
+      res.status(404).json({ error: 'Property not found' });
+      return;
+    }
+
+    const body = req.body as {
+      ownerKycStatus?: 'verified' | 'pending' | 'rejected';
+      addressVerified?: boolean;
+      ownershipDocStatus?: 'verified' | 'pending' | 'rejected';
+      verificationNotes?: string;
+      rejectionReason?: string;
+      decision: 'approve_verification' | 'admin_publish' | 'request_changes' | 'reject' | 'suspend' | 'approve_status_request';
+    };
+
+    if (body.ownerKycStatus) prop.verification.ownerKycStatus = body.ownerKycStatus;
+    if (typeof body.addressVerified === 'boolean') prop.verification.addressVerified = body.addressVerified;
+    if (body.ownershipDocStatus) prop.verification.ownershipDocStatus = body.ownershipDocStatus;
+    if (body.verificationNotes !== undefined) prop.verification.verificationNotes = body.verificationNotes.slice(0, 400);
+    if (body.rejectionReason !== undefined) prop.verification.rejectionReason = body.rejectionReason.slice(0, 240);
+
+    prop.verification.reviewedByAgentId = actor.id;
+    prop.verification.reviewedByAgentName = actor.name;
+    prop.verification.reviewedAt = new Date().toISOString();
+
+    if (body.decision === 'approve_verification') {
+      prop.verification.ownerKycStatus = 'verified';
+      prop.verification.addressVerified = true;
+      prop.verification.ownershipDocStatus = 'verified';
+      prop.approvalStatus = actor.role === 'admin' ? 'approved' : 'pending_admin_approval';
+      if (actor.role === 'admin') prop.status = 'Active';
+    } else if (body.decision === 'admin_publish') {
+      if (actor.role !== 'admin') {
+        res.status(403).json({ error: 'Only Admin / Founder can publish approved properties.' });
+        return;
+      }
+      prop.approvalStatus = 'approved';
+      prop.status = 'Active';
+      prop.pendingEditSummary = undefined;
+    } else if (body.decision === 'request_changes') {
+      prop.approvalStatus = 'changes_requested';
+    } else if (body.decision === 'reject') {
+      prop.approvalStatus = 'rejected';
+      prop.status = 'Seasonal Pause';
+    } else if (body.decision === 'suspend') {
+      if (actor.role !== 'admin') {
+        res.status(403).json({ error: 'Only Admin / Founder can suspend listings.' });
+        return;
+      }
+      prop.approvalStatus = 'suspended';
+      prop.status = 'Seasonal Pause';
+    } else if (body.decision === 'approve_status_request') {
+      if (prop.pendingStatusRequest === 'Rented / Sold') {
+        prop.approvalStatus = 'rented_or_sold';
+        prop.status = 'Occupied';
+      } else if (prop.pendingStatusRequest === 'Occupied') {
+        prop.status = 'Occupied';
+      } else if (prop.pendingStatusRequest === 'Remove Listing') {
+        prop.approvalStatus = 'suspended';
+        prop.status = 'Seasonal Pause';
+      } else {
+        prop.status = 'Active';
+      }
+      prop.pendingStatusRequest = undefined;
+    }
+
+    pushNotification(
+      store,
+      prop.ownerId,
+      `Listing verification update · ${prop.title}`,
+      `Status updated to "${prop.approvalStatus.replace(/_/g, ' ')}" by ${actor.name}.`,
+      'verification'
+    );
+    appendAudit(store, actor, 'VERIFY_PROPERTY', prop.id, `Decision: ${body.decision} -> ${prop.approvalStatus}`);
+    saveStore(store);
+
+    res.json({ property: prop });
+  });
+
+  // ── CRM Operations Endpoints (Lead assignment, stages, notes, matching, visits, deals) ──
+
+  app.patch('/api/workspace/leads/:id/assign', (req, res) => {
+    const store = loadStore();
+    const actor = resolveActor(req, store);
+    if (!['admin', 'ops_manager'].includes(actor.role)) {
+      res.status(403).json({ error: 'Only Admin or Operations Manager can reassign leads.' });
+      return;
+    }
+    const lead = store.leads.find((l) => l.id === req.params.id);
+    if (!lead) {
+      res.status(404).json({ error: 'Lead not found' });
+      return;
+    }
+    const { agentId } = req.body as { agentId: string };
+    const agent = store.users.find((u) => u.id === agentId);
+    if (!agent) {
+      res.status(400).json({ error: 'Agent not found' });
+      return;
+    }
+    lead.assignedAgentId = agent.id;
+    lead.assignedAgentName = agent.name;
+    lead.updatedAt = new Date().toISOString();
+    lead.internalTimeline = lead.internalTimeline ?? [];
+    lead.internalTimeline.push({
+      id: `act-${crypto.randomUUID().slice(0, 8)}`,
+      timestamp: lead.updatedAt,
+      actorId: actor.id,
+      actorName: actor.name,
+      actorRole: actor.role,
+      kind: 'assignment',
+      summary: `Assigned lead to ${agent.name}.`,
+      internalOnly: true,
+    });
+    pushNotification(
+      store,
+      agent.id,
+      `Lead Assigned · ${lead.enquiryCode}`,
+      `${lead.propertyTitle} (${lead.locality}) assigned to you by ${actor.name}.`,
+      'enquiry'
+    );
+    appendAudit(store, actor, 'ASSIGN_LEAD', lead.enquiryCode, `Assigned to ${agent.name}`);
+    saveStore(store);
+    res.json({ lead });
+  });
+
+  app.patch('/api/workspace/leads/:id/stage', (req, res) => {
+    const store = loadStore();
+    const actor = resolveActor(req, store);
+    if (!['admin', 'ops_manager', 'sales_agent'].includes(actor.role)) {
+      res.status(403).json({ error: 'Sales or Operations role required.' });
+      return;
+    }
+    const lead = store.leads.find((l) => l.id === req.params.id);
+    if (!lead) {
+      res.status(404).json({ error: 'Lead not found' });
+      return;
+    }
+
+    const { stage, internalNote, matchPropertyId } = req.body as {
+      stage: CrmLeadStage;
+      internalNote?: string;
+      matchPropertyId?: string;
+    };
+
+    lead.stage = stage;
+    lead.updatedAt = new Date().toISOString();
+    lead.customerSteps = buildCustomerSteps(stage);
+
+    if (matchPropertyId && !lead.matchedPropertyIds.includes(matchPropertyId)) {
+      lead.matchedPropertyIds.push(matchPropertyId);
+    }
+
+    lead.internalTimeline = lead.internalTimeline ?? [];
+    lead.internalTimeline.push({
+      id: `act-${crypto.randomUUID().slice(0, 8)}`,
+      timestamp: lead.updatedAt,
+      actorId: actor.id,
+      actorName: actor.name,
+      actorRole: actor.role,
+      kind: 'status_change',
+      summary: internalNote
+        ? `Stage -> ${stage}. Note: ${internalNote}`
+        : `Moved stage to ${stage}.`,
+      internalOnly: true,
+    });
+
+    // Business workflow post-closure inventory automation (Screenshot 3, Section 5 "After closure")
+    const prop = store.listings.find((p) => p.id === lead.propertyId);
+    if (prop) {
+      if (stage === 'closed_won') {
+        if (prop.listingType === 'pg' && prop.pgDetails) {
+          prop.pgDetails.occupiedBeds = Math.min(prop.pgDetails.totalBeds, prop.pgDetails.occupiedBeds + 1);
+        } else if (prop.listingType === 'sale') {
+          prop.status = 'Occupied';
+          prop.approvalStatus = 'rented_or_sold';
+          if (prop.saleDetails) prop.saleDetails.propertyStatus = 'Sold';
+        } else {
+          prop.status = 'Occupied';
+          prop.approvalStatus = 'rented_or_sold';
+        }
+        const existingDeal = store.deals.find((d) => d.leadId === lead.id);
+        if (!existingDeal) {
+          const pct = prop.listingType === 'sale' ? 2 : 8;
+          const val = prop.rate;
+          store.deals.unshift({
+            id: `deal-${crypto.randomUUID().slice(0, 8)}`,
+            leadId: lead.id,
+            enquiryCode: lead.enquiryCode,
+            propertyId: prop.id,
+            propertyTitle: prop.title,
+            listingType: prop.listingType,
+            dealValue: val,
+            commissionRatePct: pct,
+            commissionAmount: Math.round((val * pct) / 100),
+            paymentStatus: 'pending',
+            outcome: 'closed_won',
+            closedAt: lead.updatedAt,
+          });
+        } else {
+          existingDeal.outcome = 'closed_won';
+          existingDeal.closedAt = lead.updatedAt;
+        }
+      } else if (stage === 'closed_lost') {
+        // Failed deal: return property to active inventory if still available
+        if (prop.approvalStatus === 'rented_or_sold') {
+          prop.approvalStatus = 'approved';
+        }
+        prop.status = 'Active';
+      }
+    }
+
+    pushNotification(
+      store,
+      lead.customerId,
+      `Enquiry update · ${lead.enquiryCode}`,
+      `Status updated: ${lead.customerSteps.find((s) => s.state === 'current')?.title ?? stage}.`,
+      'enquiry'
+    );
+    appendAudit(store, actor, 'UPDATE_LEAD_STAGE', lead.enquiryCode, `Stage -> ${stage}`);
+    saveStore(store);
+
+    res.json({ lead });
+  });
+
+  app.post('/api/workspace/leads/:id/notes', (req, res) => {
+    const store = loadStore();
+    const actor = resolveActor(req, store);
+    if (!['admin', 'ops_manager', 'sales_agent'].includes(actor.role)) {
+      res.status(403).json({ error: 'Only Sales or Operations staff can add internal CRM notes.' });
+      return;
+    }
+    const lead = store.leads.find((l) => l.id === req.params.id);
+    if (!lead) {
+      res.status(404).json({ error: 'Lead not found' });
+      return;
+    }
+    const { kind, summary } = req.body as {
+      kind: 'call' | 'message' | 'note';
+      summary: string;
+    };
+    if (!summary || summary.trim().length < 2) {
+      res.status(400).json({ error: 'Note summary cannot be empty.' });
+      return;
+    }
+    lead.internalTimeline = lead.internalTimeline ?? [];
+    lead.internalTimeline.push({
+      id: `act-${crypto.randomUUID().slice(0, 8)}`,
+      timestamp: new Date().toISOString(),
+      actorId: actor.id,
+      actorName: actor.name,
+      actorRole: actor.role,
+      kind: kind || 'note',
+      summary: summary.trim().slice(0, 400),
+      internalOnly: true,
+    });
+    lead.updatedAt = new Date().toISOString();
+    saveStore(store);
+    res.status(201).json({ lead });
+  });
+
+  app.post('/api/workspace/appointments', (req, res) => {
+    const store = loadStore();
+    const actor = resolveActor(req, store);
+    if (!['admin', 'ops_manager', 'sales_agent'].includes(actor.role)) {
+      res.status(403).json({ error: 'Only Sales or Operations staff can schedule visits.' });
+      return;
+    }
+    const { leadId, propertyId, proposedDate, proposedSlot, agentNote } = req.body as {
+      leadId: string;
+      propertyId: string;
+      proposedDate: string;
+      proposedSlot: string;
+      agentNote?: string;
+    };
+    const lead = store.leads.find((l) => l.id === leadId);
+    const prop = store.listings.find((p) => p.id === propertyId) ?? store.listings.find((p) => p.id === lead?.propertyId);
+    if (!lead || !prop) {
+      res.status(404).json({ error: 'Lead or property not found.' });
+      return;
+    }
+
+    const apt: AppointmentRecord = {
+      id: `apt-${crypto.randomUUID().slice(0, 8)}`,
+      leadId: lead.id,
+      enquiryCode: lead.enquiryCode,
+      propertyId: prop.id,
+      propertyTitle: prop.title,
+      locality: prop.locality,
+      proposedDate,
+      proposedSlot,
+      status: 'pending_owner',
+      agentNote: agentNote?.slice(0, 240),
+      customerId: lead.customerId,
+      customerName: lead.customerName,
+      customerPhone: lead.customerPhone,
+    };
+    store.appointments.unshift(apt);
+    lead.stage = 'visit_scheduled';
+    lead.customerSteps = buildCustomerSteps('visit_scheduled');
+    lead.updatedAt = new Date().toISOString();
+    lead.internalTimeline = lead.internalTimeline ?? [];
+    lead.internalTimeline.push({
+      id: `act-${crypto.randomUUID().slice(0, 8)}`,
+      timestamp: lead.updatedAt,
+      actorId: actor.id,
+      actorName: actor.name,
+      actorRole: actor.role,
+      kind: 'appointment',
+      summary: `Scheduled visit on ${proposedDate} (${proposedSlot}) — awaiting owner slot confirmation.`,
+      internalOnly: true,
+    });
+
+    pushNotification(
+      store,
+      prop.ownerId,
+      `New Visit Request · ${prop.title}`,
+      `Asquid Operations proposed ${proposedDate} (${proposedSlot}). Confirm slot in Visit Requests.`,
+      'visit'
+    );
+    pushNotification(
+      store,
+      lead.customerId,
+      `Visit requested · ${lead.enquiryCode}`,
+      `Proposed viewing for ${prop.title} on ${proposedDate} (${proposedSlot}).`,
+      'visit'
+    );
+    appendAudit(store, actor, 'SCHEDULE_VISIT', apt.id, `Scheduled ${lead.enquiryCode} on ${proposedDate}`);
+    saveStore(store);
+
+    res.status(201).json({ appointment: apt });
+  });
+
+  app.patch('/api/workspace/deals/:id', (req, res) => {
+    const store = loadStore();
+    const actor = resolveActor(req, store);
+    if (actor.role !== 'admin') {
+      res.status(403).json({ error: 'Only Admin / Founder can update commission settlement records.' });
+      return;
+    }
+    const deal = store.deals.find((d) => d.id === req.params.id);
+    if (!deal) {
+      res.status(404).json({ error: 'Deal not found' });
+      return;
+    }
+    const { paymentStatus } = req.body as { paymentStatus: DealRecord['paymentStatus'] };
+    deal.paymentStatus = paymentStatus;
+    appendAudit(store, actor, 'UPDATE_COMMISSION_PAYMENT', deal.id, `Marked payment ${paymentStatus}`);
+    saveStore(store);
+    res.json({ deal });
+  });
+
+  app.post('/api/workspace/tickets', (req, res) => {
+    const store = loadStore();
+    const actor = resolveActor(req, store);
+    const { subject, message } = req.body as { subject?: string; message?: string };
+    if (!subject || !message) {
+      res.status(400).json({ error: 'Subject and message are required.' });
+      return;
+    }
+    const ticket: SupportTicket = {
+      id: `TKT-${Math.floor(400 + Math.random() * 599)}`,
+      userId: actor.id,
+      userName: actor.name,
+      userRole: actor.role,
+      subject: subject.slice(0, 120),
+      message: message.slice(0, 500),
+      status: 'open',
+      createdAt: new Date().toISOString(),
+    };
+    store.supportTickets.unshift(ticket);
+    saveStore(store);
+    res.status(201).json({ ticket });
+  });
+
+  app.post('/api/workspace/notifications/read', (req, res) => {
+    const store = loadStore();
+    const actor = resolveActor(req, store);
+    for (const n of store.notifications) {
+      if (n.userId === actor.id) n.read = true;
+    }
+    saveStore(store);
+    res.json({ ok: true });
   });
 
   if (process.env.NODE_ENV !== 'production') {

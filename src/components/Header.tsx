@@ -4,6 +4,8 @@ import { Menu, Search } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import { AzureSquidMark, AzureSquidWordmark } from './AzureSquidLogo';
 import { useMarketplace } from '../context/MarketplaceContext';
+import { useEcosystem } from '../context/EcosystemContext';
+import { ROLE_META } from '../types/ecosystem';
 
 const DOCK_SCROLL_PX = 320;
 const SETTLE_EPSILON = 0.0005;
@@ -28,6 +30,7 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 export function Header() {
   const { pathname } = useLocation();
   const { savedIds, setSearchOpen, setMenuOpen, setListSpaceOpen, heroIntroCompleted } = useMarketplace();
+  const { actor, unreadNotifications } = useEcosystem();
   const prefersReducedMotion = useReducedMotion();
   const isHome = pathname === '/';
 
@@ -138,7 +141,7 @@ export function Header() {
         backdropRef.current.style.opacity = linksReveal.toFixed(3);
       }
     },
-    [isHome, prefersReducedMotion, measureTargets]
+    [isHome, prefersReducedMotion, heroIntroCompleted, measureTargets]
   );
 
   useLayoutEffect(() => {
@@ -237,16 +240,22 @@ export function Header() {
         rafIdRef.current = null;
       }
     };
-  }, [isHome, prefersReducedMotion, renderAtProgress, measureTargets]);
+  }, [isHome, prefersReducedMotion, heroIntroCompleted, renderAtProgress, measureTargets]);
 
   const navItems = [
     { label: 'Explore', to: '/explore', active: pathname.startsWith('/explore') || pathname.startsWith('/listing') },
     { label: 'Locations', to: '/locations', active: pathname.startsWith('/locations') },
     { label: 'Demand Board', to: '/demands', active: pathname.startsWith('/demands') },
     {
-      label: savedIds.length > 0 ? `Shortlist (${savedIds.length})` : 'Shortlist',
+      label: savedIds.length > 0 ? `Saved (${savedIds.length})` : 'Saved',
       to: '/saved',
       active: pathname.startsWith('/saved'),
+    },
+    {
+      label: `Portal · ${ROLE_META[actor.role].shortTag}`,
+      to: '/dashboard',
+      active: pathname.startsWith('/dashboard'),
+      badge: unreadNotifications > 0 ? unreadNotifications : undefined,
     },
   ];
 
@@ -280,15 +289,15 @@ export function Header() {
         className={
           isHome
             ? 'fixed top-0 inset-x-0 z-40 bg-transparent'
-            : 'sticky top-0 z-40 bg-[#FAFAF7]/85 backdrop-blur-md'
+            : 'sticky top-0 z-40 bg-[#FAFAF7]/84 backdrop-blur-xl border-b border-[#0B1A30]/[0.07]'
         }
       >
         {isHome && (
           <div
             ref={backdropRef}
             aria-hidden="true"
-            style={{ opacity: prefersReducedMotion ? 1 : 0 }}
-            className="pointer-events-none absolute inset-0 bg-[#FAFAF7]/78 backdrop-blur-md transition-none"
+            style={{ opacity: prefersReducedMotion || heroIntroCompleted ? 1 : 0 }}
+            className="pointer-events-none absolute inset-0 bg-[#FAFAF7]/80 backdrop-blur-xl border-b border-[#0B1A30]/[0.07] transition-none"
           />
         )}
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 md:h-[72px] flex items-center justify-between gap-2 md:gap-6">
@@ -321,19 +330,24 @@ export function Header() {
             <nav
               ref={navZoneRef}
               aria-label="Primary Navigation"
-              className="hidden lg:flex items-center gap-6 text-sm font-medium will-change-[opacity,transform]"
+              className="hidden lg:flex items-center gap-5 text-sm font-medium will-change-[opacity,transform]"
             >
               {navItems.map((item) => (
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`relative py-1 whitespace-nowrap shrink-0 transition-colors duration-150 ${
+                  className={`relative py-1 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors duration-150 ${
                     item.active
                       ? 'text-[#1155CC] font-semibold'
                       : 'text-[#334155] hover:text-[#1155CC]'
                   }`}
                 >
-                  {item.label}
+                  <span>{item.label}</span>
+                  {item.badge && (
+                    <span className="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-[#0088FF] text-white font-mono text-[10px] leading-none">
+                      {item.badge}
+                    </span>
+                  )}
                   {item.active && (
                     <span
                       aria-hidden="true"
@@ -346,13 +360,13 @@ export function Header() {
 
             <div
               ref={ctaZoneRef}
-              className="flex items-center gap-1 sm:gap-2.5 shrink-0 will-change-[opacity,transform]"
+              className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 will-change-[opacity,transform]"
             >
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
                 aria-label="Search curated spaces (Command K)"
-                className="inline-flex items-center justify-center gap-2 w-10 h-11 sm:w-auto sm:h-9 sm:px-2.5 rounded-xl text-[#0B1A30] hover:bg-[#0B1A30]/6 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]"
+                className="inline-flex items-center justify-center gap-2 w-10 h-10 sm:w-auto sm:h-9 sm:px-2.5 rounded-xl bg-white/55 sm:bg-transparent border border-[#0B1A30]/10 sm:border-transparent text-[#0B1A30] hover:bg-[#0B1A30]/6 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]"
               >
                 <Search className="w-[18px] h-[18px]" />
                 <kbd className="hidden lg:inline-flex items-center font-mono text-[10px] tracking-wider text-[#5A687A] border border-[#E4E6E1] bg-[#FAFAF7]/75 rounded px-1.5 py-0.5">
@@ -376,9 +390,12 @@ export function Header() {
                 type="button"
                 onClick={() => setMenuOpen(true)}
                 aria-label="Open navigation menu"
-                className="lg:hidden inline-flex items-center justify-center w-10 h-11 rounded-xl text-[#0B1A30] hover:bg-[#0B1A30]/6 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]"
+                className="lg:hidden relative inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/65 backdrop-blur-md border border-[#0B1A30]/10 text-[#0B1A30] hover:bg-white cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0088FF]"
               >
-                <Menu className="w-5 h-5" />
+                <Menu className="w-[18px] h-[18px]" />
+                {unreadNotifications > 0 && (
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#0088FF]" />
+                )}
               </button>
             </div>
           </div>

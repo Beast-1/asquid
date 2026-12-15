@@ -21,18 +21,19 @@ import { RailCard } from '../components/market/RailCard';
 import { Sheet } from '../components/market/Sheet';
 import { PropertyMap } from '../components/PropertyMap';
 import { useMarketplace } from '../context/MarketplaceContext';
+import { useEcosystem } from '../context/EcosystemContext';
 import { CLUSTER_MAP } from '../data/sikkimLocations';
 import {
   apiGetListingDetail,
-  apiLogWhatsAppInquiry,
   apiSubmitReport,
   formatINR,
   formatListingPrice,
   formatListingRateLine,
   shareListing,
   timeAgo,
-  whatsappDeepLink,
 } from '../lib/api';
+import { apiCreateManagedEnquiry, recordRecentlyViewedId } from '../lib/ecosystemApi';
+import type { CrmEnquiryLead } from '../types/ecosystem';
 import {
   CATEGORY_LABELS,
   SHORT_CATEGORY_LABELS,
@@ -51,6 +52,7 @@ const SECTION_TABS = [
 export function ListingDetail() {
   const { id = '' } = useParams();
   const { properties, savedIds, toggleSaved, openWhatsAppBooking } = useMarketplace();
+  const { actor, refreshWorkspace } = useEcosystem();
   const [listing, setListing] = useState<PropertyListing | null>(null);
   const [similar, setSimilar] = useState<PropertyListing[]>([]);
   const [loading, setLoading] = useState(true);
@@ -58,14 +60,14 @@ export function ListingDetail() {
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const [shareNote, setShareNote] = useState('');
 
-  // Inline 99acres-style WhatsApp Quick Lead Form state
+  // Inline Asquid Managed Enquiry Lead Form state
   const [leadName, setLeadName] = useState('');
   const [leadCheckIn, setLeadCheckIn] = useState('');
   const [leadType, setLeadType] =
     useState<WhatsAppInquiryPayload['inquiryType']>('Book Stay Dates');
   const [leadBusy, setLeadBusy] = useState(false);
   const [leadError, setLeadError] = useState('');
-  const [leadWaUrl, setLeadWaUrl] = useState('');
+  const [submittedLead, setSubmittedLead] = useState<CrmEnquiryLead | null>(null);
 
   // Report modal state
   const [reportOpen, setReportOpen] = useState(false);
@@ -77,14 +79,18 @@ export function ListingDetail() {
     let active = true;
     setLoading(true);
     setNotFound(false);
-    setLeadWaUrl('');
+    setSubmittedLead(null);
     setLeadError('');
+    if (actor.role === 'customer' && !leadName) {
+      setLeadName(actor.name);
+    }
 
     apiGetListingDetail(id)
       .then((res) => {
         if (!active) return;
         if (res) {
           setListing(res.item);
+          recordRecentlyViewedId(res.item.id);
           setSimilar(res.similar);
           setLeadType(
             res.item.cadence === 'sale'
@@ -97,6 +103,7 @@ export function ListingDetail() {
           const fallback = properties.find((p) => p.id === id || p.slug === id) ?? null;
           if (fallback) {
             setListing(fallback);
+            recordRecentlyViewedId(fallback.id);
             setLeadType(
               fallback.cadence === 'sale'
                 ? 'Plot / Home Valuation & Visit'
@@ -123,6 +130,7 @@ export function ListingDetail() {
         const fallback = properties.find((p) => p.id === id || p.slug === id) ?? null;
         if (fallback) {
           setListing(fallback);
+          recordRecentlyViewedId(fallback.id);
         } else {
           setNotFound(true);
         }
@@ -148,37 +156,26 @@ export function ListingDetail() {
     if (!listing) return;
     setLeadError('');
     if (leadName.trim().length < 2) {
-      setLeadError('Enter your name so your host knows who is writing.');
+      setLeadError('Enter your name so our relationship advisor can coordinate with you.');
       return;
     }
     setLeadBusy(true);
-    const msgLines = [
-      `Hello ${listing.host.name},`,
-      `I found "${listing.title}" (${listing.locality}) on Azure Squid Properties.`,
-      `• Inquiry Type: ${leadType}`,
-      `• Guest Name: ${leadName.trim()}`,
-      leadCheckIn ? `• Preferred Date: ${leadCheckIn}` : null,
-      `• Guide Rate: ${formatListingRateLine(listing.rate, listing.cadence)}`,
-      '',
-      'Please share availability and booking steps on WhatsApp.',
-    ];
-    const message = msgLines.filter(Boolean).join('\n');
-
     try {
-      await apiLogWhatsAppInquiry({
+      const lead = await apiCreateManagedEnquiry({
         listingId: listing.id,
         guestName: leadName.trim(),
-        guestWhatsapp: '',
+        guestWhatsapp: actor.role === 'customer' ? actor.phone : '',
         inquiryType: leadType,
         checkInDate: leadCheckIn,
         durationLabel: listing.minimumStay,
         guestsCount: 1,
-        notes: 'Quick sidebar inquiry',
+        notes: 'Quick sidebar enquiry',
       });
-    } catch {
-      // Proceed to direct WhatsApp link even if telemetry request drops
+      setSubmittedLead(lead);
+      await refreshWorkspace();
+    } catch (err) {
+      setLeadError(err instanceof Error ? err.message : 'Could not log enquiry');
     } finally {
-      setLeadWaUrl(whatsappDeepLink(listing.host.whatsappNumber, message));
       setLeadBusy(false);
     }
   }
@@ -598,10 +595,10 @@ export function ListingDetail() {
                   <button
                     type="button"
                     onClick={() => openWhatsAppBooking(listing)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#1FA855] hover:bg-[#178743] rounded-lg cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0B1A30] hover:bg-[#1155CC] rounded-lg cursor-pointer"
                   >
                     <MessageCircle className="w-3.5 h-3.5" />
-                    <span>Message {listing.host.name} on WhatsApp</span>
+                    <span>Enquire Now via Asquid</span>
                   </button>
                 </div>
               </div>
@@ -630,40 +627,40 @@ export function ListingDetail() {
               <div className="pb-3 border-b border-[#0B1A30]/10 flex items-start justify-between gap-3">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-[#0088FF]">
-                    Direct Host Connection
+                    Managed by Asquid Operations
                   </p>
                   <h2 className="font-serif text-lg font-semibold text-[#0B1A30] mt-0.5">
                     {listing.host.headline}
                   </h2>
                   <p className="text-xs text-[#0B1A30]/70 mt-0.5">
                     <MapPin className="w-3.5 h-3.5 inline mr-1 text-[#0088FF]" />
-                    {listing.locality} · {listing.host.responseTime}
+                    {listing.locality} · Verified Availability Check
                   </p>
                 </div>
               </div>
 
-              {leadWaUrl ? (
-                <div className="p-4 rounded-xl bg-[#FAFAF7] border border-[#1FA855]/35 space-y-3">
-                  <p className="text-xs font-semibold text-[#1E4D3B] flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-[#1FA855] shrink-0" />
-                    Inquiry logged — ready to chat with {listing.host.name}
+              {submittedLead ? (
+                <div className="p-4 rounded-xl bg-[#FAFAF7] border border-[#16A34A]/35 space-y-3">
+                  <p className="text-xs font-semibold text-[#15803D] flex items-center gap-1.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#16A34A] shrink-0" />
+                    Logged as {submittedLead.enquiryCode}
                   </p>
-                  <a
-                    href={leadWaUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-[#1FA855] hover:bg-[#178743] rounded-lg transition-colors"
+                  <p className="text-xs text-[#334155]">
+                    Your advisor will confirm availability with the owner and schedule your visit.
+                  </p>
+                  <Link
+                    to="/dashboard?tab=enquiries"
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-[#0B1A30] hover:bg-[#1155CC] rounded-lg transition-colors"
                   >
-                    <MessageCircle className="w-4 h-4" />
-                    <span>Open WhatsApp Chat</span>
+                    <span>Track in My Enquiries</span>
                     <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
+                  </Link>
                   <button
                     type="button"
-                    onClick={() => setLeadWaUrl('')}
-                    className="w-full py-2 text-xs font-medium text-[#0B1A30]/70 hover:text-[#0B1A30] cursor-pointer"
+                    onClick={() => setSubmittedLead(null)}
+                    className="w-full py-1.5 text-xs font-medium text-[#0B1A30]/70 hover:text-[#0B1A30] cursor-pointer"
                   >
-                    Edit inquiry details
+                    Submit another enquiry
                   </button>
                 </div>
               ) : (
@@ -673,7 +670,7 @@ export function ListingDetail() {
                       htmlFor="pdp-lead-type"
                       className="block text-[11px] font-semibold text-[#0B1A30]/75 mb-1"
                     >
-                      Inquiry purpose
+                      Enquiry purpose
                     </label>
                     <select
                       id="pdp-lead-type"
@@ -736,10 +733,9 @@ export function ListingDetail() {
                   <button
                     type="submit"
                     disabled={leadBusy}
-                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#1FA855] hover:bg-[#178743] rounded-lg transition-colors cursor-pointer"
+                    className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#0B1A30] hover:bg-[#1155CC] rounded-lg transition-colors cursor-pointer"
                   >
-                    <MessageCircle className="w-4 h-4" />
-                    <span>{leadBusy ? 'Preparing WhatsApp...' : 'Inquire & Book on WhatsApp'}</span>
+                    <span>{leadBusy ? 'Submitting to CRM...' : 'Enquire Now'}</span>
                   </button>
                 </form>
               )}
@@ -753,7 +749,7 @@ export function ListingDetail() {
               </button>
 
               <p className="text-[11px] text-[#0B1A30]/65 leading-relaxed text-center">
-                All availability checks and stay confirmations happen directly with {listing.host.name} on WhatsApp—zero commission.
+                Asquid Operations confirms owner availability &amp; schedules visits while keeping both parties&apos; phone numbers private.
               </p>
             </div>
           </aside>
@@ -802,10 +798,9 @@ export function ListingDetail() {
         <button
           type="button"
           onClick={() => openWhatsAppBooking(listing)}
-          className="min-h-[48px] inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#1FA855] hover:bg-[#178743] active:scale-[0.98] rounded-xl whitespace-nowrap shrink-0 cursor-pointer transition-all"
+          className="min-h-[48px] inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#0088FF] hover:bg-[#1155CC] active:scale-[0.98] rounded-xl whitespace-nowrap shrink-0 cursor-pointer transition-all"
         >
-          <MessageCircle className="w-4 h-4" />
-          <span>{listing.cadence === 'sale' ? 'Site Visit' : 'Book on WhatsApp'}</span>
+          <span>{listing.cadence === 'sale' ? 'Enquire / Site Visit' : 'Enquire Now'}</span>
         </button>
       </div>
 

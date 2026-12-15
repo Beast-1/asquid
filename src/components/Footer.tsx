@@ -226,6 +226,14 @@ export function Footer() {
                 </li>
                 <li>
                   <Link
+                    to="/dashboard"
+                    className="hover:text-[#FAFAF7] transition-colors duration-150"
+                  >
+                    Operations Portal
+                  </Link>
+                </li>
+                <li>
+                  <Link
                     to="/saved"
                     className="hover:text-[#FAFAF7] transition-colors duration-150"
                   >
@@ -257,7 +265,7 @@ export function Footer() {
           <span>
             properties.azuresquid.in · Azure Squid Properties
           </span>
-          <span>Sikkim &amp; Darjeeling Himalayas · Direct WhatsApp Marketplace</span>
+          <span>Sikkim &amp; Darjeeling Himalayas · Managed by Asquid Operations</span>
         </div>
 
         {/* Sculpted Oversized Architectural Watermark */}

@@ -26,11 +26,9 @@ export function DemandCard({ demand }: { demand: DemandItem }) {
     formatBudget(demand),
   ].filter(Boolean);
 
-  const replyMessage = `Hello ${demand.posterName}, I saw your request on Azure Squid Properties for ${SHORT_CATEGORY_LABELS[demand.category]} in ${demand.place} (${formatBudget(demand)}). I host a matching space in Sikkim—would you like photos and details?`;
-
   const waHref = whatsappDeepLink(
-    demand.whatsappNumber || '919832011402',
-    replyMessage
+    '919832011402',
+    `Hello Asquid Operations, I have a matching verified space for request "${demand.place}" (${SHORT_CATEGORY_LABELS[demand.category]} · ${formatBudget(demand)}).`
   );
 
   return (
@@ -63,7 +61,7 @@ export function DemandCard({ demand }: { demand: DemandItem }) {
         <button
           type="button"
           onClick={() => setReplyOpen(true)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0B1A30] bg-[#F3F2EC] border border-[#0B1A30]/15 hover:bg-[#1FA855] hover:text-white hover:border-[#1FA855] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0B1A30] bg-[#F3F2EC] border border-[#0B1A30]/15 hover:bg-[#0B1A30] hover:text-white hover:border-[#0B1A30] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <MessageCircle className="w-3.5 h-3.5" />
           <span>I have a space</span>
@@ -73,7 +71,7 @@ export function DemandCard({ demand }: { demand: DemandItem }) {
       <Sheet
         open={replyOpen}
         onClose={() => setReplyOpen(false)}
-        title={`Reply to ${demand.posterName} on WhatsApp`}
+        title="Match Your Space via Asquid Operations"
       >
         <div className="space-y-4">
           <p className="text-sm text-[#0B1A30]/80 leading-relaxed">
@@ -88,18 +86,18 @@ export function DemandCard({ demand }: { demand: DemandItem }) {
             </div>
           )}
 
-          <div className="p-4 rounded-xl bg-[#F3F2EC] border border-[#1FA855]/30 space-y-3">
+          <div className="p-4 rounded-xl bg-[#F3F2EC] border border-[#0B1A30]/15 space-y-3">
             <p className="text-xs text-[#0B1A30]/75">
-              Connect directly via WhatsApp to share photos, rent terms, and check-in availability.
+              Send your property match to Asquid Operations so our relationship agent can verify availability and arrange an escorted visit—customer phone numbers stay protected.
             </p>
             <a
               href={waHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-[#1FA855] hover:bg-[#178743] rounded-lg transition-colors"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-[#0B1A30] hover:bg-[#1155CC] rounded-lg transition-colors"
             >
               <MessageCircle className="w-4 h-4" />
-              <span>Reply on WhatsApp</span>
+              <span>Send Match to Asquid Desk</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>

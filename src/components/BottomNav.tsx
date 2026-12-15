@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Heart, Home, Menu, Plus, Search } from 'lucide-react';
+import { Heart, Home, LayoutDashboard, Menu, Search } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
 import { useMarketplace } from '../context/MarketplaceContext';
+import { useEcosystem } from '../context/EcosystemContext';
 
 /**
- * Thumb-zone mobile bottom navigation (56px + safe-area inset).
- * Yields on /listing/:id for sticky WhatsApp CTA, and on `/` stays hidden at
- * scrollY = 0 so the entire opening screen is pure off-white with the centered logo.
+ * Floating glassmorphic mobile bottom navigation bar.
+ * Yields on /listing/:id for sticky Enquire CTA, and on `/` stays hidden at
+ * scrollY = 0 so the opening screen remains unobstructed.
  */
 export function BottomNav() {
   const { pathname } = useLocation();
-  const { savedIds, setSearchOpen, setMenuOpen, setListSpaceOpen } = useMarketplace();
+  const { savedIds, setSearchOpen, setMenuOpen } = useMarketplace();
+  const { unreadNotifications } = useEcosystem();
   const prefersReducedMotion = useReducedMotion();
   const isHome = pathname === '/';
 
@@ -39,34 +41,36 @@ export function BottomNav() {
   }
 
   const isInteractive = !isHome || prefersReducedMotion || homeReveal > 0.12;
+  const isPortal = pathname.startsWith('/dashboard');
 
   return (
-    <nav
-      aria-label="Mobile Navigation"
+    <div
       aria-hidden={!isInteractive}
       style={
         isHome && !prefersReducedMotion
           ? {
               opacity: homeReveal,
-              transform: `translate3d(0, ${(1 - homeReveal) * 18}px, 0)`,
+              transform: `translate3d(0, ${(1 - homeReveal) * 20}px, 0)`,
               pointerEvents: isInteractive ? 'auto' : 'none',
             }
           : undefined
       }
-      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#FAFAF7]/92 backdrop-blur-xl border-t border-[#E4E6E1] pb-safe"
+      className="md:hidden fixed bottom-2.5 inset-x-3 z-30 pb-safe"
     >
-      <div className="h-14 grid grid-cols-5 items-center px-1">
+      <nav
+        aria-label="Mobile Navigation"
+        className="h-[60px] grid grid-cols-5 items-center px-1.5 rounded-2xl bg-white/78 backdrop-blur-2xl backdrop-saturate-150 border border-white/85 shadow-[0_14px_34px_-12px_rgba(11,26,48,0.24),inset_0_1px_0_rgba(255,255,255,0.92)]"
+      >
         <Link
           to="/"
           tabIndex={isInteractive ? undefined : -1}
-          className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-            pathname === '/' ? 'text-[#1155CC] font-semibold' : 'text-[#334155]'
+          className={`relative h-12 flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10.5px] font-medium transition-colors ${
+            pathname === '/'
+              ? 'text-[#1155CC] font-semibold bg-[#0088FF]/[0.08]'
+              : 'text-[#334155]'
           }`}
         >
-          {pathname === '/' && (
-            <span aria-hidden="true" className="absolute top-0 w-6 h-0.5 bg-gradient-to-r from-[#00D4FF] via-[#0088FF] to-[#1254E8] rounded-full" />
-          )}
-          <Home className="w-5 h-5" />
+          <Home className="w-[18px] h-[18px]" />
           <span>Home</span>
         </Link>
 
@@ -74,55 +78,53 @@ export function BottomNav() {
           type="button"
           tabIndex={isInteractive ? undefined : -1}
           onClick={() => setSearchOpen(true)}
-          className="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-[#334155] cursor-pointer"
+          className="h-12 flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10.5px] font-medium text-[#334155] hover:bg-[#0B1A30]/[0.04] cursor-pointer"
         >
-          <Search className="w-5 h-5" />
+          <Search className="w-[18px] h-[18px]" />
           <span>Search</span>
         </button>
 
-        <button
-          type="button"
+        <Link
+          to="/dashboard"
           tabIndex={isInteractive ? undefined : -1}
-          onClick={() => setListSpaceOpen(true)}
-          className="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-[#0B1A30] cursor-pointer"
+          className={`relative h-12 flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10.5px] font-semibold transition-all ${
+            isPortal
+              ? 'text-white bg-[#0B1A30] shadow-sm'
+              : 'text-[#0B1A30] bg-[#0088FF]/10 border border-[#0088FF]/20'
+          }`}
         >
-          <span
-            style={{
-              backgroundImage: 'linear-gradient(135deg, #00D4FF 0%, #0088FF 52%, #1254E8 100%)',
-            }}
-            className="w-7 h-7 rounded-full text-white inline-flex items-center justify-center shadow-sm"
-          >
-            <Plus className="w-4 h-4" />
-          </span>
-          <span>List</span>
-        </button>
+          <div className="relative">
+            <LayoutDashboard className={`w-[18px] h-[18px] ${isPortal ? 'text-[#00D4FF]' : 'text-[#1155CC]'}`} />
+            {unreadNotifications > 0 && (
+              <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-[#0088FF]" />
+            )}
+          </div>
+          <span>Portal</span>
+        </Link>
 
         <Link
           to="/saved"
           tabIndex={isInteractive ? undefined : -1}
-          className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
-            pathname === '/saved' ? 'text-[#1155CC] font-semibold' : 'text-[#334155]'
+          className={`relative h-12 flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10.5px] font-medium transition-colors ${
+            pathname === '/saved'
+              ? 'text-[#1155CC] font-semibold bg-[#0088FF]/[0.08]'
+              : 'text-[#334155]'
           }`}
         >
-          {pathname === '/saved' && (
-            <span aria-hidden="true" className="absolute top-0 w-6 h-0.5 bg-gradient-to-r from-[#00D4FF] via-[#0088FF] to-[#1254E8] rounded-full" />
-          )}
-          <Heart className="w-5 h-5" />
-          <span>
-            Saved{savedIds.length > 0 ? ` (${savedIds.length})` : ''}
-          </span>
+          <Heart className={`w-[18px] h-[18px] ${savedIds.length > 0 && pathname === '/saved' ? 'fill-current' : ''}`} />
+          <span>Saved{savedIds.length > 0 ? ` (${savedIds.length})` : ''}</span>
         </Link>
 
         <button
           type="button"
           tabIndex={isInteractive ? undefined : -1}
           onClick={() => setMenuOpen(true)}
-          className="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-[#334155] cursor-pointer"
+          className="h-12 flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10.5px] font-medium text-[#334155] hover:bg-[#0B1A30]/[0.04] cursor-pointer"
         >
-          <Menu className="w-5 h-5" />
+          <Menu className="w-[18px] h-[18px]" />
           <span>Menu</span>
         </button>
-      </div>
-    </nav>
+      </nav>
+    </div>
   );
 }

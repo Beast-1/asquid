@@ -1,12 +1,23 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, ExternalLink, MessageCircle, ShieldCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, CheckCircle2, MessageCircle, ShieldCheck } from 'lucide-react';
 import { Sheet } from './Sheet';
 import { useMarketplace } from '../../context/MarketplaceContext';
-import { apiLogWhatsAppInquiry, formatINR, formatListingRateLine, whatsappDeepLink } from '../../lib/api';
+import { useEcosystem } from '../../context/EcosystemContext';
+import {
+  AZURE_SQUID_CONCIERGE_WHATSAPP,
+  formatINR,
+  formatListingRateLine,
+  whatsappDeepLink,
+} from '../../lib/api';
+import { apiCreateManagedEnquiry } from '../../lib/ecosystemApi';
+import type { CrmEnquiryLead } from '../../types/ecosystem';
 import type { WhatsAppInquiryPayload } from '../../types/property';
 
 export function WhatsAppBookingSheet() {
   const { whatsappTarget, closeWhatsAppBooking } = useMarketplace();
+  const { actor, refreshWorkspace } = useEcosystem();
+
   const [guestName, setGuestName] = useState('');
   const [guestWhatsapp, setGuestWhatsapp] = useState('');
   const [inquiryType, setInquiryType] =
@@ -17,12 +28,16 @@ export function WhatsAppBookingSheet() {
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [preparedUrl, setPreparedUrl] = useState('');
+  const [submittedLead, setSubmittedLead] = useState<CrmEnquiryLead | null>(null);
 
   useEffect(() => {
     if (!whatsappTarget) return;
-    setPreparedUrl('');
+    setSubmittedLead(null);
     setError('');
+    if (actor.role === 'customer' && !guestName) {
+      setGuestName(actor.name);
+      setGuestWhatsapp(actor.phone);
+    }
     setInquiryType(
       whatsappTarget.cadence === 'sale'
         ? 'Plot / Home Valuation & Visit'
@@ -37,41 +52,24 @@ export function WhatsAppBookingSheet() {
         ? 'Site visit & title check'
         : whatsappTarget.cadence === 'night'
         ? '3 nights'
-        : '3 months'
+        : '6 months'
     );
-  }, [whatsappTarget]);
+  }, [whatsappTarget, actor, guestName]);
 
   if (!whatsappTarget) return null;
 
   const listing = whatsappTarget;
 
-  function buildMessage() {
-    const lines = [
-      `Hello ${listing.host.name},`,
-      `I found "${listing.title}" (${listing.locality}) on Azure Squid Properties (properties.azuresquid.in).`,
-      `• Inquiry Type: ${inquiryType}`,
-      `• Guest Name: ${guestName.trim()}`,
-      checkInDate ? `• Preferred Start / Check-in: ${checkInDate}` : null,
-      durationLabel ? `• Duration: ${durationLabel}` : null,
-      `• Guests / Team Size: ${guestsCount}`,
-      `• Listed Guide Rate: ${formatListingRateLine(listing.rate, listing.cadence)} (${listing.depositNote})`,
-      notes.trim() ? `• Notes: ${notes.trim()}` : null,
-      '',
-      'Please let me know availability and next steps for booking.',
-    ];
-    return lines.filter((l) => l !== null).join('\n');
-  }
-
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
     if (guestName.trim().length < 2) {
-      setError('Please enter your name so the host knows who is writing.');
+      setError('Please enter your name so an Asquid advisor can follow up.');
       return;
     }
     setBusy(true);
     try {
-      await apiLogWhatsAppInquiry({
+      const lead = await apiCreateManagedEnquiry({
         listingId: listing.id,
         guestName: guestName.trim(),
         guestWhatsapp: guestWhatsapp.trim(),
@@ -81,29 +79,31 @@ export function WhatsAppBookingSheet() {
         guestsCount,
         notes: notes.trim(),
       });
-      setPreparedUrl(whatsappDeepLink(listing.host.whatsappNumber, buildMessage()));
-    } catch {
-      // Even if logging hits a transient error, still generate the direct WhatsApp link
-      setPreparedUrl(whatsappDeepLink(listing.host.whatsappNumber, buildMessage()));
+      setSubmittedLead(lead);
+      await refreshWorkspace();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not submit enquiry');
     } finally {
       setBusy(false);
     }
   }
 
-  const quickDirectUrl = whatsappDeepLink(
-    listing.host.whatsappNumber,
-    `Hello ${listing.host.name}, I saw "${listing.title}" in ${listing.locality} on Azure Squid Properties (${formatListingRateLine(listing.rate, listing.cadence)}) and would like to inquire.`
+  const conciergeHref = whatsappDeepLink(
+    AZURE_SQUID_CONCIERGE_WHATSAPP,
+    `Hello Asquid Operations, I submitted enquiry ${
+      submittedLead?.enquiryCode ?? ''
+    } for "${listing.title}" (${listing.locality}) and would like to coordinate my visit.`
   );
 
   return (
     <Sheet
       open={Boolean(whatsappTarget)}
       onClose={closeWhatsAppBooking}
-      title="WhatsApp Inquiry & Booking"
+      title="Enquire via Asquid Operations"
       tall
     >
       <div className="space-y-5">
-        {/* Host & Transparent Pricing Summary */}
+        {/* Verified Listing & Managed Privacy Banner */}
         <div className="p-4 rounded-xl bg-[#F3F2EC] border border-[#0B1A30]/10 space-y-2.5">
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -111,7 +111,7 @@ export function WhatsAppBookingSheet() {
                 {listing.title}
               </h3>
               <p className="text-xs text-[#0B1A30]/70 mt-0.5">
-                {listing.locality} · {listing.host.headline}
+                {listing.locality} · Verified Custody
               </p>
             </div>
             <div className="text-right shrink-0">
@@ -133,46 +133,58 @@ export function WhatsAppBookingSheet() {
               <ShieldCheck className="w-4 h-4 shrink-0" />
               {listing.trustBadges.join(' · ')}
             </span>
-            <span className="text-[#0B1A30]/65">{listing.host.responseTime}</span>
+            <span className="text-[#0B1A30]/65">Managed CRM &amp; Visit Desk</span>
           </div>
         </div>
 
-        {preparedUrl ? (
-          <div className="p-5 rounded-xl bg-[#F3F2EC] border border-[#1FA855]/35 space-y-4">
+        {submittedLead ? (
+          <div className="p-5 rounded-xl bg-[#FAFAF7] border border-[#16A34A]/35 space-y-4">
             <div className="flex items-start gap-3">
-              <CheckCircle2 className="w-5 h-5 text-[#1FA855] shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-5 h-5 text-[#16A34A] shrink-0 mt-0.5" />
               <div>
-                <h4 className="font-serif text-base font-semibold text-[#0B1A30]">
-                  Your WhatsApp booking message is ready
+                <div className="font-mono text-xs font-semibold text-[#1155CC]">
+                  {submittedLead.enquiryCode}
+                </div>
+                <h4 className="font-serif text-base font-semibold text-[#0B1A30] mt-0.5">
+                  Enquiry logged in Asquid Operations CRM
                 </h4>
                 <p className="text-xs text-[#0B1A30]/75 mt-1">
-                  Tap below to open WhatsApp directly with {listing.host.name}. All inquiries and stay confirmations happen directly on WhatsApp with zero platform booking fee.
+                  An Asquid Relationship Agent will contact you shortly, verify availability with the owner, and coordinate your property visit—keeping your and the owner&apos;s contact details protected.
                 </p>
               </div>
             </div>
 
-            <pre className="p-3.5 rounded-lg bg-[#FAFAF7] border border-[#0B1A30]/10 text-xs text-[#0B1A30]/85 whitespace-pre-wrap font-sans leading-relaxed">
-              {buildMessage()}
-            </pre>
+            <div className="p-3.5 rounded-lg bg-white border border-[#E4E6E1] space-y-2 text-xs">
+              {submittedLead.customerSteps.map((step) => (
+                <div key={step.stepNumber} className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-[#0B1A30]">
+                    {step.stepNumber}. {step.title}
+                  </span>
+                  <span className="font-mono text-[10px] uppercase text-[#5A687A]">
+                    {step.state}
+                  </span>
+                </div>
+              ))}
+            </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <Link
+                to="/dashboard?tab=enquiries"
+                onClick={closeWhatsAppBooking}
+                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-3 text-xs font-semibold text-white bg-[#0B1A30] hover:bg-[#1155CC] rounded-lg transition-colors"
+              >
+                <span>Track Progress in My Enquiries</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
               <a
-                href={preparedUrl}
+                href={conciergeHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#1FA855] hover:bg-[#178743] rounded-lg transition-colors whitespace-nowrap"
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-3 text-xs font-semibold text-[#0B1A30] bg-white border border-[#E4E6E1] hover:border-[#1FA855] rounded-lg"
               >
-                <MessageCircle className="w-4 h-4" />
-                <span>Open WhatsApp Chat</span>
-                <ExternalLink className="w-3.5 h-3.5" />
+                <MessageCircle className="w-3.5 h-3.5 text-[#1FA855]" />
+                <span>Asquid Desk</span>
               </a>
-              <button
-                type="button"
-                onClick={() => setPreparedUrl('')}
-                className="px-4 py-3 text-xs font-semibold text-[#0B1A30] bg-[#FAFAF7] border border-[#0B1A30]/15 rounded-lg hover:bg-white cursor-pointer"
-              >
-                Edit details
-              </button>
             </div>
           </div>
         ) : (
@@ -230,7 +242,7 @@ export function WhatsAppBookingSheet() {
                   htmlFor="wa-guest-phone"
                   className="block text-xs font-semibold text-[#0B1A30]/80 mb-1"
                 >
-                  Your WhatsApp Number
+                  Phone / WhatsApp (Staff Only)
                 </label>
                 <input
                   id="wa-guest-phone"
@@ -247,7 +259,7 @@ export function WhatsAppBookingSheet() {
                   htmlFor="wa-checkin"
                   className="block text-xs font-semibold text-[#0B1A30]/80 mb-1"
                 >
-                  Preferred Check-in / Start Date
+                  Preferred Check-in / Visit Date
                 </label>
                 <input
                   id="wa-checkin"
@@ -270,7 +282,7 @@ export function WhatsAppBookingSheet() {
                   type="text"
                   value={durationLabel}
                   onChange={(e) => setDurationLabel(e.target.value)}
-                  placeholder="e.g., 5 nights or 3 months"
+                  placeholder="e.g., 5 nights or 6 months"
                   className="w-full px-3.5 py-2.5 text-sm bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
                 />
               </div>
@@ -302,14 +314,14 @@ export function WhatsAppBookingSheet() {
                 htmlFor="wa-notes"
                 className="block text-xs font-semibold text-[#0B1A30]/80 mb-1"
               >
-                Questions or preferences for {listing.host.name}
+                Requirements for your Asquid advisor
               </label>
               <textarea
                 id="wa-notes"
                 rows={3}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Ask about fiber upload speeds, dinner meals, North Sikkim permits, or cab pickup..."
+                placeholder="Share move-in date, parking needs, meal preferences, or visit timing..."
                 className="w-full px-3.5 py-2.5 text-sm bg-[#F3F2EC] border border-[#0B1A30]/15 rounded-lg focus:outline-none focus:border-[#0088FF]"
               />
             </div>
@@ -320,26 +332,14 @@ export function WhatsAppBookingSheet() {
               </p>
             )}
 
-            <div className="flex flex-col sm:flex-row gap-3 pt-1">
-              <button
-                type="submit"
-                disabled={busy}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#1FA855] hover:bg-[#178743] rounded-lg transition-colors cursor-pointer"
-              >
-                <MessageCircle className="w-4 h-4" />
-                <span>{busy ? 'Preparing WhatsApp...' : 'Prepare & Book via WhatsApp'}</span>
-              </button>
-
-              <a
-                href={quickDirectUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-3 text-xs font-semibold text-[#0B1A30] bg-[#F3F2EC] border border-[#0B1A30]/15 hover:border-[#1FA855] rounded-lg transition-colors whitespace-nowrap"
-              >
-                <span>Quick Chat</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
-            </div>
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm font-semibold text-white bg-[#0B1A30] hover:bg-[#1155CC] rounded-lg transition-colors cursor-pointer"
+            >
+              <span>{busy ? 'Submitting to Asquid CRM...' : 'Enquire Now'}</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
           </form>
         )}
       </div>
