@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { MessageCircle } from 'lucide-react';
+import { AzureSquidWordmark } from '../AzureSquidLogo';
 import { Sheet } from './Sheet';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import {
@@ -68,21 +69,23 @@ export function MenuSheet() {
       open={menuOpen}
       onClose={close}
       title="Azure Squid"
+      titleContent={<AzureSquidWordmark />}
       edge="right"
+      translucent
       footer={
         <a
           href={conciergeHref}
           target="_blank"
           rel="noopener noreferrer"
           onClick={close}
-          className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B1A30] hover:bg-[#1155CC] text-[#FAFAF7] text-sm font-medium transition-colors"
+          className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B1A30]/92 hover:bg-[#1155CC] text-[#FAFAF7] text-sm font-medium transition-colors shadow-[0_10px_24px_-12px_rgba(11,26,48,0.45),inset_0_1px_0_rgba(255,255,255,0.18)] backdrop-blur-md"
         >
           <MessageCircle className="w-4 h-4 text-[#00D4FF]" />
           <span>WhatsApp Concierge</span>
         </a>
       }
     >
-      <nav aria-label="Menu Navigation" className="divide-y divide-[#E4E6E1]">
+      <nav aria-label="Menu Navigation" className="divide-y divide-[#0B1A30]/10">
         {/* 1. Explore by Category — Large Syne / Display Links with tabular-nums index counts */}
         <section aria-labelledby="menu-categories-heading" className="pb-6">
           <p
@@ -116,7 +119,7 @@ export function MenuSheet() {
           </ul>
         </section>
 
-        {/* 2. Quick Locations — Compact Horizontal Pills */}
+        {/* 2. Quick Locations — Compact Glassmorphic Chips */}
         <section aria-labelledby="menu-locations-heading" className="py-6">
           <p
             id="menu-locations-heading"
@@ -130,7 +133,7 @@ export function MenuSheet() {
                 key={loc.label}
                 to={loc.to}
                 onClick={close}
-                className="min-h-[38px] inline-flex items-center px-3.5 py-1.5 rounded-xl bg-[#F3F2EC] border border-[#E4E6E1] hover:border-[#0088FF] text-xs font-medium text-[#0B1A30] hover:text-[#1155CC] transition-colors"
+                className="min-h-[38px] inline-flex items-center px-3.5 py-1.5 rounded-xl bg-white/45 backdrop-blur-md border border-white/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_4px_12px_-6px_rgba(11,26,48,0.14)] hover:border-[#0088FF]/55 hover:bg-white/75 text-xs font-medium text-[#0B1A30] hover:text-[#1155CC] transition-all"
               >
                 {loc.label}
               </Link>

@@ -12,9 +12,9 @@ interface ArchitecturalPlanHeroProps {
 }
 
 const TOTAL_FRAMES = 240;
-const KEYFRAME_STRIDE = 4;
-const WINDOW_RADIUS = 65;
-const EVICT_RADIUS = 130;
+const KEYFRAME_STRIDE = 8;
+const WINDOW_RADIUS = 28;
+const EVICT_RADIUS = 100;
 const SETTLE_EPSILON = 0.0005;
 
 function getFrameUrl(index: number): string {
@@ -28,8 +28,12 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 }
 
 function getFrameIndexForProgress(progress: number, introDone: boolean): number {
-  const effective = introDone ? Math.max(progress, 0.3) : progress;
-  const buildRatio = Math.min(1, Math.max(0, (effective - 0.04) / 0.88));
+  if (introDone) {
+    // Allow full reverse scrubbing down to the wireframe sketch (frame 24) when returning to top
+    const ratio = Math.min(1, Math.max(0, progress / 0.96));
+    return Math.min(TOTAL_FRAMES - 1, Math.round(24 + ratio * (TOTAL_FRAMES - 1 - 24)));
+  }
+  const buildRatio = Math.min(1, Math.max(0, (progress - 0.03) / 0.92));
   return Math.min(TOTAL_FRAMES - 1, Math.round(buildRatio * (TOTAL_FRAMES - 1)));
 }
 
@@ -40,6 +44,7 @@ export function ArchitecturalPlanHero({
   children,
 }: ArchitecturalPlanHeroProps) {
   const { heroIntroCompleted, markHeroIntroCompleted } = useMarketplace();
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const runwayRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -54,7 +59,10 @@ export function ArchitecturalPlanHero({
 
   const targetProgressRef = useRef(0);
   const currentProgressRef = useRef(0);
+  const targetTailRef = useRef(0);
+  const currentTailRef = useRef(0);
   const drawnFrameRef = useRef(-1);
+  const drawnActualFrameRef = useRef(-1);
   const rafIdRef = useRef<number | null>(null);
   const lastTimestampRef = useRef<number>(0);
   const introDoneRef = useRef(heroIntroCompleted);
@@ -83,17 +91,21 @@ export function ArchitecturalPlanHero({
     }
 
     const frames = framesRef.current;
+    let actualIndex = targetIndex;
     let img = frames[targetIndex];
     if (!img || !img.complete || img.naturalWidth === 0) {
+      img = null;
       for (let offset = 1; offset < TOTAL_FRAMES; offset++) {
         const before = targetIndex - offset;
         if (before >= 0 && frames[before]?.complete && frames[before]!.naturalWidth > 0) {
           img = frames[before];
+          actualIndex = before;
           break;
         }
         const after = targetIndex + offset;
         if (after < TOTAL_FRAMES && frames[after]?.complete && frames[after]!.naturalWidth > 0) {
           img = frames[after];
+          actualIndex = after;
           break;
         }
       }
@@ -126,10 +138,11 @@ export function ArchitecturalPlanHero({
     }
 
     drawnFrameRef.current = targetIndex;
+    drawnActualFrameRef.current = actualIndex;
   }, []);
 
   const applyScrollVisuals = useCallback(
-    (progress: number) => {
+    (progress: number, tailProgress: number) => {
       const canvas = canvasRef.current;
       const grid = gridRef.current;
       const scrim = scrimRef.current;
@@ -137,7 +150,10 @@ export function ArchitecturalPlanHero({
       const actions = actionsRef.current;
 
       if (prefersReducedMotion) {
-        if (canvas) canvas.style.opacity = '1';
+        if (canvas) {
+          canvas.style.opacity = '1';
+          canvas.style.transform = 'none';
+        }
         if (grid) grid.style.opacity = '0.65';
         if (scrim) scrim.style.opacity = '1';
         if (fg) {
@@ -148,21 +164,29 @@ export function ArchitecturalPlanHero({
         return;
       }
 
-      // First-load: blank #FAFAF7 screen at scrollY = 0; building fades in at 0.04->0.18.
-      // Once intro completes, scrolling back to top floors progress at 0.30 so building + hero stay crisp.
-      const effectiveProgress = introDoneRef.current ? Math.max(progress, 0.3) : progress;
+      const introDone = introDoneRef.current;
+      const sceneIn = introDone ? 1 : smoothstep(0.03, 0.16, progress);
+      const sceneFadeMid = smoothstep(0.7, 1.0, progress);
+      const tailFade = smoothstep(0.0, 1.0, tailProgress);
+      const visibilityFactor = Math.max(0.38, 1 - sceneFadeMid * 0.48 - tailFade * 0.14);
+      const canvasAlpha = sceneIn * visibilityFactor;
 
-      const sceneIn = smoothstep(0.04, 0.18, effectiveProgress);
-      const sceneFadeTail = smoothstep(0.7, 1.0, effectiveProgress);
-      const canvasAlpha = sceneIn * (1 - sceneFadeTail * 0.54);
-      if (canvas) canvas.style.opacity = canvasAlpha.toFixed(3);
+      if (canvas) {
+        canvas.style.opacity = canvasAlpha.toFixed(3);
+        const tailScale = 1 + tailProgress * 0.04;
+        const tailLift = -tailProgress * 28;
+        canvas.style.transform =
+          tailProgress > 0.001
+            ? `translate3d(0, ${tailLift.toFixed(2)}px, 0) scale(${tailScale.toFixed(4)})`
+            : 'translate3d(0, 0, 0) scale(1)';
+      }
       if (grid) grid.style.opacity = (canvasAlpha * 0.65).toFixed(3);
       if (scrim) scrim.style.opacity = sceneIn.toFixed(3);
 
-      // Headline & CTAs emerge smoothly after brand docks (0.16 -> 0.30),
-      // then fade out cleanly (0.50 -> 0.64) just past halfway before transparent portfolio rises.
-      const fadeIn = smoothstep(0.16, 0.3, effectiveProgress);
-      const fadeOut = smoothstep(0.5, 0.64, effectiveProgress);
+      // Headline & CTAs emerge smoothly after brand docks (0.14 -> 0.28),
+      // stay visible at top once intro completes, and fade out cleanly (0.50 -> 0.64).
+      const fadeIn = introDone ? 1 : smoothstep(0.14, 0.28, progress);
+      const fadeOut = smoothstep(0.5, 0.64, progress);
       const opacity = fadeIn * (1 - fadeOut);
       const translateY = (1 - fadeIn) * 20 - fadeOut * 16;
 
@@ -177,76 +201,16 @@ export function ArchitecturalPlanHero({
     [prefersReducedMotion]
   );
 
-  const ensureWindowFrames = useCallback(
-    (centerIdx: number, cancelledRef: { current: boolean }) => {
-      const loadOne = (idx: number) => {
-        if (
-          idx < 0 ||
-          idx >= TOTAL_FRAMES ||
-          framesRef.current[idx] ||
-          loadingRef.current.has(idx)
-        ) {
-          return;
-        }
-        loadingRef.current.add(idx);
-        const img = new Image();
-        img.decoding = 'async';
-        img.src = getFrameUrl(idx);
-        img.onload = () => {
-          loadingRef.current.delete(idx);
-          if (cancelledRef.current) return;
-          framesRef.current[idx] = img;
-          const activeIdx = getFrameIndexForProgress(
-            currentProgressRef.current,
-            introDoneRef.current
-          );
-          if (Math.abs(idx - activeIdx) <= 2 || drawnFrameRef.current === -1) {
-            drawFrame(activeIdx);
-          }
-        };
-        img.onerror = () => {
-          loadingRef.current.delete(idx);
-        };
-      };
-
-      const start = Math.max(0, centerIdx - WINDOW_RADIUS);
-      const end = Math.min(TOTAL_FRAMES - 1, centerIdx + WINDOW_RADIUS);
-      for (let i = centerIdx; i <= end; i++) loadOne(i);
-      for (let i = centerIdx - 1; i >= start; i--) loadOne(i);
-
-      for (let i = 0; i < TOTAL_FRAMES; i++) {
-        if (i % KEYFRAME_STRIDE === 0 || i === TOTAL_FRAMES - 1) continue;
-        if (Math.abs(i - centerIdx) > EVICT_RADIUS && framesRef.current[i]) {
-          framesRef.current[i] = null;
-        }
+  const loadOneFrame = useCallback(
+    (idx: number, cancelledRef: { current: boolean }) => {
+      if (
+        idx < 0 ||
+        idx >= TOTAL_FRAMES ||
+        framesRef.current[idx] ||
+        loadingRef.current.has(idx)
+      ) {
+        return;
       }
-    },
-    [drawFrame]
-  );
-
-  useEffect(() => {
-    const cancelledRef = { current: false };
-
-    if (prefersReducedMotion) {
-      const finalIdx = TOTAL_FRAMES - 1;
-      currentProgressRef.current = 1;
-      targetProgressRef.current = 1;
-      ensureWindowFrames(finalIdx, cancelledRef);
-      drawFrame(finalIdx);
-      applyScrollVisuals(0.5);
-      return () => {
-        cancelledRef.current = true;
-      };
-    }
-
-    const strideIndexes = [0];
-    for (let i = KEYFRAME_STRIDE; i < TOTAL_FRAMES; i += KEYFRAME_STRIDE) {
-      strideIndexes.push(i);
-    }
-    strideIndexes.push(TOTAL_FRAMES - 1);
-
-    strideIndexes.forEach((idx) => {
-      if (framesRef.current[idx] || loadingRef.current.has(idx)) return;
       loadingRef.current.add(idx);
       const img = new Image();
       img.decoding = 'async';
@@ -259,23 +223,76 @@ export function ArchitecturalPlanHero({
           currentProgressRef.current,
           introDoneRef.current
         );
-        if (idx === activeIdx || drawnFrameRef.current === -1) {
+        const currentDist =
+          drawnActualFrameRef.current === -1
+            ? Infinity
+            : Math.abs(drawnActualFrameRef.current - activeIdx);
+        const nextDist = Math.abs(idx - activeIdx);
+        if (nextDist < currentDist || idx === activeIdx) {
           drawFrame(activeIdx);
         }
       };
       img.onerror = () => {
         loadingRef.current.delete(idx);
       };
-    });
+    },
+    [drawFrame]
+  );
 
-    const computeScrollProgress = () => {
+  const ensureWindowFrames = useCallback(
+    (centerIdx: number, cancelledRef: { current: boolean }) => {
+      // Expand outward from centerIdx so active/nearby frames always request first
+      loadOneFrame(centerIdx, cancelledRef);
+      for (let offset = 1; offset <= WINDOW_RADIUS; offset++) {
+        if (centerIdx + offset < TOTAL_FRAMES) loadOneFrame(centerIdx + offset, cancelledRef);
+        if (centerIdx - offset >= 0) loadOneFrame(centerIdx - offset, cancelledRef);
+      }
+
+      for (let i = 0; i < TOTAL_FRAMES; i++) {
+        if (i % KEYFRAME_STRIDE === 0 || i === TOTAL_FRAMES - 1) continue;
+        if (Math.abs(i - centerIdx) > EVICT_RADIUS && framesRef.current[i]) {
+          framesRef.current[i] = null;
+        }
+      }
+    },
+    [loadOneFrame]
+  );
+
+  useEffect(() => {
+    const cancelledRef = { current: false };
+
+    if (prefersReducedMotion) {
+      const finalIdx = TOTAL_FRAMES - 1;
+      currentProgressRef.current = 1;
+      targetProgressRef.current = 1;
+      currentTailRef.current = 0;
+      targetTailRef.current = 0;
+      ensureWindowFrames(finalIdx, cancelledRef);
+      drawFrame(finalIdx);
+      applyScrollVisuals(0.5, 0);
+      return () => {
+        cancelledRef.current = true;
+      };
+    }
+
+    const computeScrollMetrics = () => {
       const runway = runwayRef.current;
+      const wrapper = wrapperRef.current;
       const canvas = canvasRef.current;
-      if (!runway) return 0;
+      if (!runway) return { progress: 0, tail: 0 };
       const rect = runway.getBoundingClientRect();
       const stickyHeight = canvas?.getBoundingClientRect().height || window.innerHeight;
       const maxScroll = Math.max(1, rect.height - stickyHeight);
-      return Math.min(1, Math.max(0, -rect.top / maxScroll));
+      const progress = Math.min(1, Math.max(0, -rect.top / maxScroll));
+
+      let tail = 0;
+      if (wrapper && progress >= 1) {
+        const wRect = wrapper.getBoundingClientRect();
+        const extraScroll = Math.max(1, wRect.height - rect.height);
+        const pastRunway = Math.max(0, -rect.top - maxScroll);
+        tail = Math.min(1, Math.max(0, pastRunway / extraScroll));
+      }
+      return { progress, tail };
     };
 
     const progressToFrame = (progress: number) =>
@@ -292,15 +309,20 @@ export function ArchitecturalPlanHero({
       const current = currentProgressRef.current;
       const diff = target - current;
 
-      if (Math.abs(diff) < SETTLE_EPSILON) {
+      const targetTail = targetTailRef.current;
+      const currentTail = currentTailRef.current;
+      const tailDiff = targetTail - currentTail;
+
+      if (Math.abs(diff) < SETTLE_EPSILON && Math.abs(tailDiff) < SETTLE_EPSILON) {
         currentProgressRef.current = target;
+        currentTailRef.current = targetTail;
         if (!introDoneRef.current && target >= 0.32) {
           introDoneRef.current = true;
           markHeroIntroCompleted();
         }
         const finalIdx = progressToFrame(target);
         drawFrame(finalIdx);
-        applyScrollVisuals(target);
+        applyScrollVisuals(target, targetTail);
         ensureWindowFrames(finalIdx, cancelledRef);
         rafIdRef.current = null;
         lastTimestampRef.current = 0;
@@ -309,7 +331,9 @@ export function ArchitecturalPlanHero({
 
       const alpha = 1 - Math.exp(-10.5 * dt);
       const next = current + diff * alpha;
+      const nextTail = currentTail + tailDiff * alpha;
       currentProgressRef.current = next;
+      currentTailRef.current = nextTail;
 
       if (!introDoneRef.current && next >= 0.32) {
         introDoneRef.current = true;
@@ -317,19 +341,20 @@ export function ArchitecturalPlanHero({
       }
 
       const frameIdx = progressToFrame(next);
-      if (frameIdx !== drawnFrameRef.current) {
+      if (frameIdx !== drawnFrameRef.current || drawnActualFrameRef.current !== frameIdx) {
         drawFrame(frameIdx);
         ensureWindowFrames(frameIdx, cancelledRef);
       }
-      applyScrollVisuals(next);
+      applyScrollVisuals(next, nextTail);
 
       rafIdRef.current = requestAnimationFrame(tick);
     };
 
     const wakeLoop = () => {
-      const nextProgress = computeScrollProgress();
-      targetProgressRef.current = nextProgress;
-      if (!introDoneRef.current && nextProgress >= 0.32) {
+      const { progress, tail } = computeScrollMetrics();
+      targetProgressRef.current = progress;
+      targetTailRef.current = tail;
+      if (!introDoneRef.current && progress >= 0.32) {
         introDoneRef.current = true;
         markHeroIntroCompleted();
       }
@@ -340,20 +365,33 @@ export function ArchitecturalPlanHero({
     };
 
     const handleResize = () => {
-      targetProgressRef.current = computeScrollProgress();
+      const { progress, tail } = computeScrollMetrics();
+      targetProgressRef.current = progress;
+      targetTailRef.current = tail;
       const activeIdx = progressToFrame(currentProgressRef.current);
       drawFrame(activeIdx);
-      if (Math.abs(targetProgressRef.current - currentProgressRef.current) >= SETTLE_EPSILON) {
+      if (
+        Math.abs(targetProgressRef.current - currentProgressRef.current) >= SETTLE_EPSILON ||
+        Math.abs(targetTailRef.current - currentTailRef.current) >= SETTLE_EPSILON
+      ) {
         wakeLoop();
       }
     };
 
-    targetProgressRef.current = computeScrollProgress();
-    currentProgressRef.current = targetProgressRef.current;
+    const initialMetrics = computeScrollMetrics();
+    targetProgressRef.current = initialMetrics.progress;
+    currentProgressRef.current = initialMetrics.progress;
+    targetTailRef.current = initialMetrics.tail;
+    currentTailRef.current = initialMetrics.tail;
     const startIdx = progressToFrame(currentProgressRef.current);
+    // Prioritize active playhead window before background keyframes
     ensureWindowFrames(startIdx, cancelledRef);
+    for (let i = 0; i < TOTAL_FRAMES; i += KEYFRAME_STRIDE) {
+      loadOneFrame(i, cancelledRef);
+    }
+    loadOneFrame(TOTAL_FRAMES - 1, cancelledRef);
     drawFrame(startIdx);
-    applyScrollVisuals(currentProgressRef.current);
+    applyScrollVisuals(currentProgressRef.current, currentTailRef.current);
 
     window.addEventListener('scroll', wakeLoop, { passive: true });
     window.addEventListener('resize', handleResize, { passive: true });
@@ -374,11 +412,11 @@ export function ArchitecturalPlanHero({
         rafIdRef.current = null;
       }
     };
-  }, [prefersReducedMotion, drawFrame, applyScrollVisuals, ensureWindowFrames, markHeroIntroCompleted]);
+  }, [prefersReducedMotion, drawFrame, applyScrollVisuals, ensureWindowFrames, loadOneFrame, markHeroIntroCompleted]);
 
   return (
-    <div className="relative bg-[#FAFAF7]">
-      {/* Pinned centered architectural backdrop: stays stuck through Hero AND Curated Portfolio */}
+    <div ref={wrapperRef} className="relative bg-[#FAFAF7]">
+      {/* Pinned centered architectural backdrop: stays pinned through Hero AND Curated Portfolio */}
       <div
         className={`sticky top-0 w-full overflow-hidden pointer-events-none z-0 bg-[#FAFAF7] ${
           prefersReducedMotion
@@ -424,7 +462,7 @@ export function ArchitecturalPlanHero({
           ref={canvasRef}
           aria-hidden="true"
           style={{ opacity: prefersReducedMotion ? 1 : 0 }}
-          className="absolute inset-0 w-full h-full pointer-events-none select-none mix-blend-multiply"
+          className="absolute inset-0 w-full h-full pointer-events-none select-none mix-blend-multiply will-change-[transform,opacity]"
         />
 
         {/* Soft off-white edge feathering & headline legibility wash (keeps tower crisp) */}

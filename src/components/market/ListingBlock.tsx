@@ -156,7 +156,7 @@ export function ListingBlock({
     <motion.article
       whileHover={{ y: -4 }}
       transition={{ type: 'spring', stiffness: 320, damping: 24 }}
-      className="group bg-[#FAFAF7] border border-[#E4E6E1] rounded-2xl overflow-hidden flex flex-col transition-shadow duration-200 hover:shadow-lg hover:border-[#0088FF]/45"
+      className="group bg-[#FAFAF7]/80 backdrop-blur-md border border-[#0B1A30]/10 rounded-2xl overflow-hidden flex flex-col transition-shadow duration-200 hover:shadow-lg hover:border-[#0088FF]/45"
     >
       <div className="relative bg-[#0B1A30]">
         <PhotoCarousel

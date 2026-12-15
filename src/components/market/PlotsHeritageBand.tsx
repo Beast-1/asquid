@@ -28,7 +28,7 @@ export function PlotsHeritageBand({ properties }: PlotsHeritageBandProps) {
         visibleTablet={2}
         stepVh={30}
         deckMinHeightClass="min-h-[410px] sm:min-h-[424px]"
-        sectionClassName="bg-[#FAFAF7] border-t border-[#E4E6E1]"
+        sectionClassName="bg-transparent border-t border-[#0B1A30]/10"
         ariaLabelledBy="plots-heritage-heading"
         cardAriaNoun="land or heritage home"
         renderHeader={(controls) => (
@@ -79,7 +79,7 @@ export function PlotsHeritageBand({ properties }: PlotsHeritageBandProps) {
           ].join(' · ');
 
           return (
-            <article className="group h-full bg-[#FAFAF7] border border-[#E4E6E1] rounded-2xl overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:border-[#0088FF]/45">
+            <article className="group h-full bg-[#FAFAF7]/80 backdrop-blur-md border border-[#0B1A30]/10 rounded-2xl overflow-hidden flex flex-col transition-all duration-200 hover:-translate-y-1 hover:shadow-lg hover:border-[#0088FF]/45">
               <div className="relative bg-[#0B1A30]">
                 <PhotoCarousel
                   urls={urls}

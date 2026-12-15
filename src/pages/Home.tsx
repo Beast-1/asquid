@@ -47,173 +47,173 @@ export function Home() {
   const { properties, openListSpace } = useMarketplace();
 
   return (
-    <main className="min-h-screen bg-[#FAFAF7]">
+    <main className="min-h-screen bg-transparent">
       <ScrollProgressBar />
 
-      {/* 1, 2 & 3. Full-Bleed 3D Scroll Hero -> Intent Switcher -> Curated Stays & Workations over stuck building */}
+      {/* Entire transparent landing page floating over the pinned architectural building backdrop; only Footer stays opaque */}
       <ArchitecturalPlanHero
         listingCount={properties.length}
         onExploreSpaces={() => scrollToSection('intent-switcher')}
         onBuyOrList={() => scrollToSection('plots-heritage')}
       >
-        <div className="relative z-20 -mt-[84svh] sm:-mt-[82svh]">
+        <div className="relative z-20 -mt-[84svh] sm:-mt-[82svh] bg-transparent">
           <IntentSwitcherBand onJumpToSection={scrollToSection} />
           <GlidingPortfolioStage properties={properties} />
+
+          {/* Editorial Corridor Ticker */}
+          <SikkimMarqueeTicker />
+
+          {/* 4. Verified Long-Term Rentals & PGs */}
+          <RentalsPgsBand properties={properties} />
+
+          {/* 5. Plots & Heritage Homes for Sale */}
+          <PlotsHeritageBand properties={properties} />
+
+          {/* 6. Why Azure Squid — 3D Flip Verification & Standards Deck */}
+          <GlidingDeckStage
+            items={TRUST_PILLARS}
+            getKey={(pillar) => pillar.num}
+            mode="flip"
+            stepVh={34}
+            deckMinHeightClass="min-h-[250px] sm:min-h-[296px]"
+            sectionClassName="bg-transparent border-t border-[#0B1A30]/10"
+            ariaLabelledBy="trust-pillars-heading"
+            cardAriaNoun="verification standard"
+            renderHeader={() => null}
+            splitAside={
+              <>
+                <p className="font-mono text-[11px] font-normal uppercase tracking-[0.16em] text-[#1155CC]">
+                  Why Azure Squid
+                </p>
+                <h2
+                  id="trust-pillars-heading"
+                  className="font-serif text-2xl sm:text-3xl font-semibold text-[#0B1A30] leading-tight [text-wrap:balance]"
+                >
+                  One standard across stays, student PGs &amp; mountain land.
+                </h2>
+                <p className="text-sm text-[#334155] leading-relaxed">
+                  Whether booking a winter workation in Gangtok, checking PG deposits near Sikkim University, or inspecting a terraced plot in Pelling—every listing shares the same verification rigor.
+                </p>
+                <div className="pt-1">
+                  <MagneticWrap>
+                    <button
+                      type="button"
+                      onClick={() => openListSpace('rental')}
+                      style={{
+                        backgroundImage:
+                          'linear-gradient(135deg, #00D4FF 0%, #0088FF 48%, #1254E8 100%)',
+                      }}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white hover:brightness-105 rounded-lg transition-all cursor-pointer shadow-sm"
+                    >
+                      <span>List or inquire via WhatsApp</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </MagneticWrap>
+                </div>
+              </>
+            }
+            renderCard={(pillar) => {
+              const Icon = pillar.icon;
+              return (
+                <div className="w-full min-h-[244px] sm:min-h-[290px] bg-[#FAFAF7]/78 backdrop-blur-md border border-[#0B1A30]/10 rounded-2xl sm:rounded-3xl p-7 sm:p-10 flex flex-col justify-between gap-8 shadow-[0_24px_60px_-28px_rgba(11,26,48,0.14)]">
+                  <div className="flex items-center justify-between">
+                    <span className="w-11 h-11 rounded-xl bg-[#FAFAF7]/80 border border-[#0B1A30]/10 inline-flex items-center justify-center">
+                      <Icon className={`w-5 h-5 ${pillar.iconClass}`} />
+                    </span>
+                    <span className="font-mono text-sm sm:text-base tabular-nums text-[#5A687A] tracking-wider">
+                      {pillar.num} / 03
+                    </span>
+                  </div>
+                  <div className="space-y-2.5">
+                    <h3 className="font-serif text-xl sm:text-2xl font-semibold text-[#0B1A30]">
+                      {pillar.title}
+                    </h3>
+                    <p className="text-sm sm:text-base text-[#334155] leading-relaxed max-w-xl">
+                      {pillar.body}
+                    </p>
+                  </div>
+                </div>
+              );
+            }}
+          />
+
+          {/* 7. Owner / Seller Dual Callout */}
+          <section
+            id="owner-callout"
+            aria-labelledby="owner-callout-heading"
+            className="bg-transparent border-t border-[#0B1A30]/10 py-12 sm:py-16 scroll-mt-20"
+          >
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="mb-6 sm:mb-8">
+                <p className="font-mono text-[11px] font-normal uppercase tracking-[0.16em] text-[#1155CC] mb-1">
+                  Partner With Azure Squid
+                </p>
+                <h2
+                  id="owner-callout-heading"
+                  className="font-serif text-2xl sm:text-3xl font-semibold text-[#0B1A30]"
+                >
+                  Direct owner &amp; seller onboarding
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 bg-[#FAFAF7]/78 backdrop-blur-md border border-[#0B1A30]/10 rounded-2xl overflow-hidden divide-y md:divide-y-0 md:divide-x divide-[#0B1A30]/10">
+                <div className="p-6 sm:p-9 flex flex-col justify-between gap-6">
+                  <div className="space-y-2">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#5A687A]">
+                      Rentals, Stays &amp; PGs
+                    </p>
+                    <h3 className="font-serif text-xl sm:text-2xl font-semibold text-[#0B1A30]">
+                      Have a Stay, Flat, or PG?
+                    </h3>
+                    <p className="text-sm text-[#334155] leading-relaxed max-w-md">
+                      Onboard your homestay, workation studio, family flat, or student PG in under 24 hours with zero listing fee and direct WhatsApp guest inquiries.
+                    </p>
+                  </div>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => openListSpace('rental')}
+                      style={{
+                        backgroundImage:
+                          'linear-gradient(135deg, #00D4FF 0%, #0088FF 48%, #1254E8 100%)',
+                      }}
+                      className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white hover:brightness-105 rounded-xl transition-all cursor-pointer shadow-sm"
+                    >
+                      <span>List for monthly or nightly guests</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-6 sm:p-9 flex flex-col justify-between gap-6">
+                  <div className="space-y-2">
+                    <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#5A687A]">
+                      Land &amp; Heritage Sales
+                    </p>
+                    <h3 className="font-serif text-xl sm:text-2xl font-semibold text-[#0B1A30]">
+                      Selling a Plot or Old Home?
+                    </h3>
+                    <p className="text-sm text-[#334155] leading-relaxed max-w-md">
+                      Share basic road width, decimal area, and deed summary to schedule an on-ground architectural documentation check and buyer valuation.
+                    </p>
+                  </div>
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => openListSpace('sale')}
+                      className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-[#0B1A30] bg-[#FAFAF7]/85 border border-[#0B1A30]/12 hover:border-[#0088FF] hover:text-[#1155CC] rounded-xl transition-colors cursor-pointer"
+                    >
+                      <Building2 className="w-4 h-4 text-[#0088FF]" />
+                      <span>Request a listing &amp; valuation</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
       </ArchitecturalPlanHero>
-
-      {/* Editorial Corridor Ticker */}
-      <SikkimMarqueeTicker />
-
-      {/* 4. Verified Long-Term Rentals & PGs */}
-      <RentalsPgsBand properties={properties} />
-
-      {/* 5. Plots & Heritage Homes for Sale */}
-      <PlotsHeritageBand properties={properties} />
-
-      {/* 6. Why Azure Squid — 3D Flip Verification & Standards Deck */}
-      <GlidingDeckStage
-        items={TRUST_PILLARS}
-        getKey={(pillar) => pillar.num}
-        mode="flip"
-        stepVh={34}
-        deckMinHeightClass="min-h-[250px] sm:min-h-[296px]"
-        sectionClassName="bg-[#F3F2EC] border-t border-[#E4E6E1]"
-        ariaLabelledBy="trust-pillars-heading"
-        cardAriaNoun="verification standard"
-        renderHeader={() => null}
-        splitAside={
-          <>
-            <p className="font-mono text-[11px] font-normal uppercase tracking-[0.16em] text-[#1155CC]">
-              Why Azure Squid
-            </p>
-            <h2
-              id="trust-pillars-heading"
-              className="font-serif text-2xl sm:text-3xl font-semibold text-[#0B1A30] leading-tight [text-wrap:balance]"
-            >
-              One standard across stays, student PGs &amp; mountain land.
-            </h2>
-            <p className="text-sm text-[#334155] leading-relaxed">
-              Whether booking a winter workation in Gangtok, checking PG deposits near Sikkim University, or inspecting a terraced plot in Pelling—every listing shares the same verification rigor.
-            </p>
-            <div className="pt-1">
-              <MagneticWrap>
-                <button
-                  type="button"
-                  onClick={() => openListSpace('rental')}
-                  style={{
-                    backgroundImage:
-                      'linear-gradient(135deg, #00D4FF 0%, #0088FF 48%, #1254E8 100%)',
-                  }}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white hover:brightness-105 rounded-lg transition-all cursor-pointer shadow-sm"
-                >
-                  <span>List or inquire via WhatsApp</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </MagneticWrap>
-            </div>
-          </>
-        }
-        renderCard={(pillar) => {
-          const Icon = pillar.icon;
-          return (
-            <div className="w-full min-h-[244px] sm:min-h-[290px] bg-[#FAFAF7] border border-[#E4E6E1] rounded-2xl sm:rounded-3xl p-7 sm:p-10 flex flex-col justify-between gap-8 shadow-[0_24px_60px_-28px_rgba(11,26,48,0.14)]">
-              <div className="flex items-center justify-between">
-                <span className="w-11 h-11 rounded-xl bg-[#F3F2EC] border border-[#E4E6E1] inline-flex items-center justify-center">
-                  <Icon className={`w-5 h-5 ${pillar.iconClass}`} />
-                </span>
-                <span className="font-mono text-sm sm:text-base tabular-nums text-[#5A687A] tracking-wider">
-                  {pillar.num} / 03
-                </span>
-              </div>
-              <div className="space-y-2.5">
-                <h3 className="font-serif text-xl sm:text-2xl font-semibold text-[#0B1A30]">
-                  {pillar.title}
-                </h3>
-                <p className="text-sm sm:text-base text-[#334155] leading-relaxed max-w-xl">
-                  {pillar.body}
-                </p>
-              </div>
-            </div>
-          );
-        }}
-      />
-
-      {/* 7. Owner / Seller Dual Callout */}
-      <section
-        id="owner-callout"
-        aria-labelledby="owner-callout-heading"
-        className="bg-[#FAFAF7] border-t border-[#E4E6E1] py-12 sm:py-16 scroll-mt-20"
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="mb-6 sm:mb-8">
-            <p className="font-mono text-[11px] font-normal uppercase tracking-[0.16em] text-[#1155CC] mb-1">
-              Partner With Azure Squid
-            </p>
-            <h2
-              id="owner-callout-heading"
-              className="font-serif text-2xl sm:text-3xl font-semibold text-[#0B1A30]"
-            >
-              Direct owner &amp; seller onboarding
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 bg-[#F3F2EC] border border-[#E4E6E1] rounded-2xl overflow-hidden divide-y md:divide-y-0 md:divide-x divide-[#E4E6E1]">
-            <div className="p-6 sm:p-9 flex flex-col justify-between gap-6">
-              <div className="space-y-2">
-                <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#5A687A]">
-                  Rentals, Stays &amp; PGs
-                </p>
-                <h3 className="font-serif text-xl sm:text-2xl font-semibold text-[#0B1A30]">
-                  Have a Stay, Flat, or PG?
-                </h3>
-                <p className="text-sm text-[#334155] leading-relaxed max-w-md">
-                  Onboard your homestay, workation studio, family flat, or student PG in under 24 hours with zero listing fee and direct WhatsApp guest inquiries.
-                </p>
-              </div>
-              <div>
-                <button
-                  type="button"
-                  onClick={() => openListSpace('rental')}
-                  style={{
-                    backgroundImage:
-                      'linear-gradient(135deg, #00D4FF 0%, #0088FF 48%, #1254E8 100%)',
-                  }}
-                  className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white hover:brightness-105 rounded-xl transition-all cursor-pointer shadow-sm"
-                >
-                  <span>List for monthly or nightly guests</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            <div className="p-6 sm:p-9 flex flex-col justify-between gap-6">
-              <div className="space-y-2">
-                <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-[#5A687A]">
-                  Land &amp; Heritage Sales
-                </p>
-                <h3 className="font-serif text-xl sm:text-2xl font-semibold text-[#0B1A30]">
-                  Selling a Plot or Old Home?
-                </h3>
-                <p className="text-sm text-[#334155] leading-relaxed max-w-md">
-                  Share basic road width, decimal area, and deed summary to schedule an on-ground architectural documentation check and buyer valuation.
-                </p>
-              </div>
-              <div>
-                <button
-                  type="button"
-                  onClick={() => openListSpace('sale')}
-                  className="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-[#0B1A30] bg-[#FAFAF7] border border-[#E4E6E1] hover:border-[#0088FF] hover:text-[#1155CC] rounded-xl transition-colors cursor-pointer"
-                >
-                  <Building2 className="w-4 h-4 text-[#0088FF]" />
-                  <span>Request a listing &amp; valuation</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
     </main>
   );
 }

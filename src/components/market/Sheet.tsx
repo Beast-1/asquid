@@ -6,10 +6,12 @@ interface SheetProps {
   open: boolean;
   onClose: () => void;
   title: string;
+  titleContent?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
   edge?: 'bottom' | 'right';
   tall?: boolean;
+  translucent?: boolean;
 }
 
 let openSheetsCount = 0;
@@ -22,10 +24,12 @@ export function Sheet({
   open,
   onClose,
   title,
+  titleContent,
   children,
   footer,
   edge = 'bottom',
   tall = false,
+  translucent = false,
 }: SheetProps) {
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -61,7 +65,11 @@ export function Sheet({
       }`}
     >
       <div
-        className="fixed inset-0 bg-[#0B1A30]/55 backdrop-blur-[2px] transition-opacity"
+        className={`fixed inset-0 transition-opacity ${
+          translucent
+            ? 'bg-[#0B1A30]/20 backdrop-blur-[4px]'
+            : 'bg-[#0B1A30]/55 backdrop-blur-[2px]'
+        }`}
         onClick={onClose}
         aria-hidden="true"
       />
@@ -72,7 +80,11 @@ export function Sheet({
         aria-modal="true"
         aria-label={title}
         tabIndex={-1}
-        className={`relative z-10 bg-[#FAFAF7] text-[#0B1A30] border border-[#0B1A30]/12 shadow-2xl flex flex-col focus:outline-none ${
+        className={`relative z-10 text-[#0B1A30] flex flex-col focus:outline-none ${
+          translucent
+            ? 'bg-gradient-to-b from-white/72 via-[#FAFAF7]/56 to-[#F3F2EC]/65 backdrop-blur-2xl backdrop-saturate-150 border-l border-white/65 shadow-[-24px_0_64px_-16px_rgba(11,26,48,0.24),inset_1px_0_0_rgba(255,255,255,0.75)]'
+            : 'bg-[#FAFAF7] border border-[#0B1A30]/12 shadow-2xl'
+        } ${
           isRight
             ? 'w-full max-w-sm h-full'
             : `w-full sm:max-w-xl rounded-t-3xl sm:rounded-2xl ${
@@ -80,6 +92,17 @@ export function Sheet({
               }`
         }`}
       >
+        {translucent && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0"
+            style={{
+              background:
+                'radial-gradient(circle at 88% 8%, rgba(0, 212, 255, 0.10) 0%, rgba(0, 136, 255, 0.04) 36%, transparent 68%)',
+            }}
+          />
+        )}
+
         {!isRight && (
           <div
             aria-hidden="true"
@@ -87,28 +110,48 @@ export function Sheet({
           />
         )}
 
-        <header className="px-5 py-3.5 sm:py-4 border-b border-[#E4E6E1] flex items-center justify-between gap-4 shrink-0 bg-[#FAFAF7]">
-          <h2 className="font-serif text-lg sm:text-xl font-semibold text-[#0B1A30] truncate">
-            {title}
+        <header
+          className={`relative z-10 px-5 py-3.5 sm:py-4 border-b flex items-center justify-between gap-4 shrink-0 ${
+            translucent
+              ? 'bg-white/25 border-[#0B1A30]/10 shadow-[inset_0_-1px_0_rgba(255,255,255,0.45)]'
+              : 'bg-[#FAFAF7] border-[#E4E6E1]'
+          }`}
+        >
+          <h2
+            className={
+              titleContent
+                ? 'flex items-center min-w-0'
+                : 'font-serif text-lg sm:text-xl font-semibold text-[#0B1A30] truncate'
+            }
+          >
+            {titleContent ?? title}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={`Close ${title}`}
-            className="w-11 h-11 rounded-full inline-flex items-center justify-center text-[#0B1A30]/70 hover:text-[#0B1A30] hover:bg-[#F3F2EC] transition-colors cursor-pointer shrink-0"
+            className={`w-11 h-11 rounded-full inline-flex items-center justify-center text-[#0B1A30]/75 hover:text-[#0B1A30] transition-colors cursor-pointer shrink-0 ${
+              translucent
+                ? 'bg-white/45 border border-white/60 hover:bg-white/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.8)]'
+                : 'hover:bg-[#0B1A30]/6'
+            }`}
           >
             <X className="w-5 h-5" />
           </button>
         </header>
 
-        <div className={`flex-1 overflow-y-auto overscroll-contain px-5 py-5 panel-scrollbar ${!footer ? 'pb-safe' : ''}`}>
+        <div className={`relative z-10 flex-1 overflow-y-auto overscroll-contain px-5 py-5 panel-scrollbar ${!footer ? 'pb-safe' : ''}`}>
           {children}
         </div>
 
         {footer && (
           <footer
-            className={`px-5 py-3.5 pb-safe border-t border-[#E4E6E1] shrink-0 ${
-              isRight ? 'bg-[#FAFAF7]' : 'bg-[#F3F2EC] sm:rounded-b-2xl'
+            className={`relative z-10 px-5 py-3.5 pb-safe border-t shrink-0 ${
+              translucent
+                ? 'bg-white/25 border-[#0B1A30]/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.5)]'
+                : isRight
+                ? 'bg-[#FAFAF7] border-[#E4E6E1]'
+                : 'bg-[#F3F2EC] border-[#E4E6E1] sm:rounded-b-2xl'
             }`}
           >
             {footer}

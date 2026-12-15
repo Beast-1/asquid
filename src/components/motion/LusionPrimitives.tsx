@@ -177,7 +177,7 @@ export function SikkimMarqueeTicker() {
   return (
     <div
       aria-label="Sikkim property corridors"
-      className="bg-[#0B1A30] border-y border-[#FAFAF7]/12 overflow-hidden py-3.5 select-none"
+      className="bg-transparent border-y border-[#0B1A30]/10 backdrop-blur-[2px] overflow-hidden py-3.5 select-none"
     >
       <motion.div
         className="flex items-center gap-8 whitespace-nowrap w-max"
@@ -191,10 +191,10 @@ export function SikkimMarqueeTicker() {
         {items.map((stop, idx) => (
           <span
             key={`${stop}-${idx}`}
-            className="inline-flex items-center gap-8 text-xs font-mono tracking-[0.18em] text-[#FAFAF7]/80"
+            className="inline-flex items-center gap-8 text-xs font-mono tracking-[0.18em] text-[#0B1A30]/80"
           >
             <span>{stop}</span>
-            <span aria-hidden="true" className="text-[#00D2FF] text-sm">
+            <span aria-hidden="true" className="text-[#1155CC] text-sm">
               ◆
             </span>
           </span>
