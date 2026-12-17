@@ -251,12 +251,18 @@ export function Header() {
       to: '/saved',
       active: pathname.startsWith('/saved'),
     },
-    {
-      label: `Portal · ${ROLE_META[actor.role].shortTag}`,
-      to: '/dashboard',
-      active: pathname.startsWith('/dashboard'),
-      badge: unreadNotifications > 0 ? unreadNotifications : undefined,
-    },
+    actor
+      ? {
+          label: `Portal · ${ROLE_META[actor.role].shortTag}`,
+          to: '/dashboard',
+          active: pathname.startsWith('/dashboard'),
+          badge: unreadNotifications > 0 ? unreadNotifications : undefined,
+        }
+      : {
+          label: 'Sign In',
+          to: '/login',
+          active: pathname.startsWith('/login'),
+        },
   ];
 
   const showFloatingBrand = isHome && !prefersReducedMotion && !heroIntroCompleted;

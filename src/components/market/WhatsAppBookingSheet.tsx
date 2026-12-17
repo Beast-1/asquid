@@ -34,7 +34,7 @@ export function WhatsAppBookingSheet() {
     if (!whatsappTarget) return;
     setSubmittedLead(null);
     setError('');
-    if (actor.role === 'customer' && !guestName) {
+    if (actor?.role === 'customer' && !guestName) {
       setGuestName(actor.name);
       setGuestWhatsapp(actor.phone);
     }

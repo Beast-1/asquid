@@ -2,9 +2,8 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { INITIAL_DEMANDS } from '../src/data/sikkimDemands';
 import {
-  buildCustomerSteps,
   buildInitialManagedProperties,
-  DEMO_USERS,
+  buildCustomerSteps,
   INITIAL_APPOINTMENTS,
   INITIAL_AUDIT_LOGS,
   INITIAL_CRM_LEADS,
@@ -14,6 +13,15 @@ import {
   INITIAL_SUPPORT_TICKETS,
   inferListingType,
 } from '../src/data/ecosystemSeed';
+import {
+  buildSessionCookieHeader,
+  constantTimeEqualStrings,
+  hashPassword,
+  parseCookieValue,
+  signSessionToken,
+  verifyPassword,
+  verifySessionToken,
+} from '../src/lib/authCrypto';
 import type { DemandItem, HimalayanAmenity, PropertyListing, TrustBadge } from '../src/types/property';
 import type {
   AppointmentRecord,
@@ -55,7 +63,13 @@ interface Fetcher {
 interface Env {
   ASSETS: Fetcher;
   DB: D1Database;
+  AUTH_TOKEN_SECRET?: string;
+  ADMIN_ACCESS_PASSCODE?: string;
 }
+
+type WorkerVariables = {
+  authActor?: EcosystemUser;
+};
 
 interface ListingRow {
   id: string;
@@ -511,6 +525,24 @@ async function ensureSeeded(db: D1Database): Promise<void> {
 
   seedingPromise = (async () => {
     try {
+      await db
+        .prepare(
+          `CREATE TABLE IF NOT EXISTS auth_credentials (
+            user_id TEXT PRIMARY KEY,
+            password_hash TEXT NOT NULL,
+            token_version INTEGER NOT NULL DEFAULT 1,
+            updated_at TEXT NOT NULL
+          )`
+        )
+        .run();
+
+      const credCols = await db.prepare('PRAGMA table_info(auth_credentials)').all<{ name: string }>();
+      if (!credCols.results.some((col) => col.name === 'token_version')) {
+        await db
+          .prepare('ALTER TABLE auth_credentials ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1')
+          .run();
+      }
+
       const marker = await db
         .prepare("SELECT value FROM app_meta WHERE key = 'seeded_v1'")
         .first<{ value: string }>();
@@ -788,28 +820,135 @@ async function ensureSeeded(db: D1Database): Promise<void> {
   return seedingPromise;
 }
 
-async function resolveActor(
-  db: D1Database,
-  headers: Headers
-): Promise<EcosystemUser> {
-  const headerUserId = (headers.get('x-asquid-user-id') || '').trim();
-  const headerRole = (headers.get('x-asquid-role') || '').trim();
+async function getWorkerSigningSecret(env: Env): Promise<string> {
+  const fromEnv = (env.AUTH_TOKEN_SECRET || '').trim();
+  if (fromEnv) return fromEnv;
+  const row = await env.DB.prepare("SELECT value FROM app_meta WHERE key = 'auth_signing_secret'")
+    .first<{ value: string }>();
+  if (row?.value) return row.value;
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  const generated = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  await env.DB.prepare("INSERT OR IGNORE INTO app_meta (key, value) VALUES ('auth_signing_secret', ?)")
+    .bind(generated)
+    .run();
+  const persisted = await env.DB.prepare("SELECT value FROM app_meta WHERE key = 'auth_signing_secret'")
+    .first<{ value: string }>();
+  return persisted?.value || generated;
+}
 
-  if (headerUserId) {
-    const byId = await db
-      .prepare('SELECT * FROM users WHERE id = ? LIMIT 1')
-      .bind(headerUserId)
-      .first<Record<string, unknown>>();
-    if (byId) return rowToUser(byId);
+function isWorkerHttps(req: Request): boolean {
+  const xfProto = (req.headers.get('x-forwarded-proto') || '').toLowerCase();
+  if (xfProto) return xfProto.includes('https');
+  try {
+    return new URL(req.url).protocol === 'https:';
+  } catch {
+    return true;
   }
-  if (headerRole) {
-    const byRole = await db
-      .prepare('SELECT * FROM users WHERE role = ? LIMIT 1')
-      .bind(headerRole)
-      .first<Record<string, unknown>>();
-    if (byRole) return rowToUser(byRole);
+}
+
+function verifyWorkerCookieOriginOrHeader(req: Request): boolean {
+  if (req.headers.get('x-requested-with')) return true;
+  const host = (req.headers.get('x-forwarded-host') || req.headers.get('host') || new URL(req.url).host)
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  const origin = (req.headers.get('origin') || req.headers.get('referer') || '').trim();
+  if (!origin || !host) return false;
+  try {
+    return new URL(origin).host.toLowerCase() === host;
+  } catch {
+    return false;
   }
-  return DEMO_USERS[0];
+}
+
+function extractWorkerToken(req: Request): { token: string; viaCookie: boolean } {
+  const authHeader = (req.headers.get('authorization') || '').trim();
+  if (authHeader.toLowerCase().startsWith('bearer ')) {
+    const bearer = authHeader.slice(7).trim();
+    if (bearer) return { token: bearer, viaCookie: false };
+  }
+  const cookieToken = parseCookieValue(req.headers.get('cookie'), 'asquid_session');
+  if (cookieToken) return { token: cookieToken, viaCookie: true };
+  return { token: '', viaCookie: false };
+}
+
+const workerAuthRateBuckets = new Map<string, number[]>();
+
+function checkWorkerAuthRateLimit(
+  key: string,
+  maxAttempts = 12,
+  windowMs = 15 * 60 * 1000
+): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now();
+  const recent = (workerAuthRateBuckets.get(key) ?? []).filter((ts) => now - ts < windowMs);
+  if (recent.length >= maxAttempts) {
+    const oldest = recent[0] ?? now;
+    const retryAfterSec = Math.max(1, Math.ceil((windowMs - (now - oldest)) / 1000));
+    workerAuthRateBuckets.set(key, recent);
+    return { allowed: false, retryAfterSec };
+  }
+  recent.push(now);
+  workerAuthRateBuckets.set(key, recent);
+  if (workerAuthRateBuckets.size > 1000) {
+    for (const [k, list] of workerAuthRateBuckets.entries()) {
+      if (list.every((ts) => now - ts >= windowMs)) workerAuthRateBuckets.delete(k);
+    }
+  }
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function getWorkerClientIp(req: Request): string {
+  return (
+    req.headers.get('cf-connecting-ip') ||
+    (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() ||
+    'unknown'
+  );
+}
+
+async function resolveAuthenticatedActor(
+  env: Env,
+  req: Request
+): Promise<{ actor: EcosystemUser | null; viaCookie: boolean }> {
+  const { token, viaCookie } = extractWorkerToken(req);
+  if (!token) return { actor: null, viaCookie: false };
+  const secret = await getWorkerSigningSecret(env);
+  const payload = await verifySessionToken(token, secret);
+  if (!payload) return { actor: null, viaCookie };
+
+  const row = await env.DB.prepare('SELECT * FROM users WHERE id = ? AND active = 1 LIMIT 1')
+    .bind(payload.uid)
+    .first<Record<string, unknown>>();
+  if (!row) return { actor: null, viaCookie };
+
+  const cred = await env.DB.prepare(
+    'SELECT token_version FROM auth_credentials WHERE user_id = ? LIMIT 1'
+  )
+    .bind(payload.uid)
+    .first<{ token_version?: number }>();
+  const currentVer = typeof cred?.token_version === 'number' && cred.token_version >= 1 ? cred.token_version : 1;
+  if ((payload.ver ?? 1) !== currentVer) {
+    return { actor: null, viaCookie };
+  }
+
+  return { actor: rowToUser(row), viaCookie };
+}
+
+async function getWorkerAuthSetupState(env: Env): Promise<{
+  needsAdminSetup: boolean;
+  passcodeConfigured: boolean;
+}> {
+  const envPasscode = (env.ADMIN_ACCESS_PASSCODE || '').trim();
+  if (envPasscode.length > 0) {
+    return { needsAdminSetup: false, passcodeConfigured: true };
+  }
+  const existing = await env.DB.prepare(
+    `SELECT c.user_id FROM auth_credentials c
+     INNER JOIN users u ON u.id = c.user_id
+     WHERE u.role IN ('admin', 'ops_manager')
+     LIMIT 1`
+  ).first<{ user_id: string }>();
+  return { needsAdminSetup: !existing, passcodeConfigured: false };
 }
 
 async function appendAudit(
@@ -1056,16 +1195,383 @@ function esc(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-const app = new Hono<{ Bindings: Env }>();
-
-app.use('/api/*', cors());
+const app = new Hono<{ Bindings: Env; Variables: WorkerVariables }>();
 
 app.use('/api/*', async (c, next) => {
   await ensureSeeded(c.env.DB);
   await next();
 });
 
+const PUBLIC_CORS_PATHS = [
+  '/api/health',
+  '/api/listings',
+  '/api/listings/*',
+  '/api/places',
+  '/api/demands',
+  '/api/demands/*',
+  '/api/saved',
+  '/api/saved/*',
+  '/api/reports',
+];
+for (const p of PUBLIC_CORS_PATHS) {
+  app.use(p, cors());
+}
+
 app.get('/api/health', (c) => c.json({ ok: true, engine: 'cloudflare-d1' }));
+
+// ── Authentication & Session Endpoints ──
+
+app.get('/api/auth/me', async (c) => {
+  const { actor } = await resolveAuthenticatedActor(c.env, c.req.raw);
+  const { needsAdminSetup, passcodeConfigured } = await getWorkerAuthSetupState(c.env);
+  let teamMembers: Array<{ id: string; name: string; email: string; role: UserRole; title: string }> | undefined;
+  if (needsAdminSetup) {
+    const { results } = await c.env.DB.prepare(
+      "SELECT id, name, email, role, title FROM users WHERE role IN ('admin', 'ops_manager') ORDER BY id ASC"
+    ).all<{ id: string; name: string; email: string; role: UserRole; title: string }>();
+    teamMembers = results;
+  }
+  return c.json({
+    authenticated: Boolean(actor),
+    user: actor,
+    needsAdminSetup,
+    passcodeConfigured,
+    teamMembers,
+  });
+});
+
+app.post('/api/auth/register', async (c) => {
+  const rate = checkWorkerAuthRateLimit(`register:${getWorkerClientIp(c.req.raw)}`, 8, 15 * 60 * 1000);
+  if (!rate.allowed) {
+    c.header('Retry-After', String(rate.retryAfterSec));
+    return c.json({ error: 'Too many registration attempts. Please try again shortly.' }, 429);
+  }
+
+  const body = await c.req.json<{
+    name?: string;
+    email?: string;
+    phone?: string;
+    town?: string;
+    role?: string;
+    password?: string;
+  }>();
+
+  const role = body.role === 'owner' ? 'owner' : body.role === 'customer' ? 'customer' : null;
+  if (!role) {
+    return c.json({ error: 'Account type must be Customer or Property Owner.' }, 400);
+  }
+
+  const name = String(body.name || '').trim().slice(0, 80);
+  const email = String(body.email || '').trim().toLowerCase().slice(0, 120);
+  const phone = String(body.phone || '').trim().slice(0, 24);
+  const town = String(body.town || 'Gangtok, Sikkim').trim().slice(0, 80);
+  const password = String(body.password || '');
+
+  if (name.length < 2) return c.json({ error: 'Please enter your full name.' }, 400);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return c.json({ error: 'Please enter a valid email address.' }, 400);
+  }
+  if (phone.replace(/\D/g, '').length < 7) {
+    return c.json({ error: 'Please enter a valid phone or WhatsApp number.' }, 400);
+  }
+  if (password.length < 8) {
+    return c.json({ error: 'Password must be at least 8 characters.' }, 400);
+  }
+
+  const existing = await c.env.DB.prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1')
+    .bind(email)
+    .first<{ id: string }>();
+  if (existing) {
+    return c.json({ error: 'An account with this email already exists. Please sign in.' }, 409);
+  }
+
+  const newUser: EcosystemUser = {
+    id: `usr-${role === 'owner' ? 'own' : 'cust'}-${crypto.randomUUID().slice(0, 8)}`,
+    name,
+    email,
+    phone,
+    role,
+    town,
+    title: role === 'owner' ? 'Property Owner & Host' : 'Verified Member',
+    kycStatus: role === 'owner' ? 'pending' : 'verified',
+    active: true,
+  };
+  const passwordHash = await hashPassword(password);
+  const now = new Date().toISOString();
+
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `INSERT INTO users (id, name, email, phone, role, is_super_admin, town, title, kyc_status, active)
+       VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, 1)`
+    ).bind(
+      newUser.id,
+      newUser.name,
+      newUser.email,
+      newUser.phone,
+      newUser.role,
+      newUser.town,
+      newUser.title,
+      newUser.kycStatus || 'verified'
+    ),
+    c.env.DB.prepare(
+      'INSERT INTO auth_credentials (user_id, password_hash, token_version, updated_at) VALUES (?, ?, 1, ?)'
+    ).bind(newUser.id, passwordHash, now),
+  ]);
+
+  await pushNotification(
+    c.env.DB,
+    newUser.id,
+    `Welcome to Azure Squid · ${newUser.name}`,
+    role === 'owner'
+      ? 'Your owner workspace is ready. Submit a property listing to begin verification.'
+      : 'Your workspace is ready. Shortlist properties, submit enquiries, and track visits.',
+    'system'
+  );
+  await appendAudit(c.env.DB, newUser, 'REGISTER_ACCOUNT', newUser.id, `Registered ${role} account (${email})`);
+
+  const secret = await getWorkerSigningSecret(c.env);
+  const token = await signSessionToken(newUser, secret, 1);
+  c.header('Set-Cookie', buildSessionCookieHeader(token, isWorkerHttps(c.req.raw)));
+  return c.json({ token, user: newUser }, 201);
+});
+
+app.post('/api/auth/login', async (c) => {
+  const body = await c.req.json<{ email?: string; password?: string; passcode?: string }>();
+  const email = String(body.email || '').trim().toLowerCase();
+  const rate = checkWorkerAuthRateLimit(`login:${getWorkerClientIp(c.req.raw)}:${email}`, 12, 15 * 60 * 1000);
+  if (!rate.allowed) {
+    c.header('Retry-After', String(rate.retryAfterSec));
+    return c.json({ error: 'Too many sign-in attempts. Please wait a few minutes and try again.' }, 429);
+  }
+
+  const password = String(body.password || '');
+  const passcode = String(body.passcode || '');
+
+  if (!email || (!password && !passcode)) {
+    return c.json({ error: 'Email and password are required.' }, 400);
+  }
+
+  const userRow = await c.env.DB.prepare(
+    'SELECT * FROM users WHERE LOWER(email) = LOWER(?) AND active = 1 LIMIT 1'
+  )
+    .bind(email)
+    .first<Record<string, unknown>>();
+  if (!userRow) {
+    return c.json({ error: 'Invalid email or password.' }, 401);
+  }
+  const user = rowToUser(userRow);
+
+  const credRow = await c.env.DB.prepare(
+    'SELECT password_hash, token_version FROM auth_credentials WHERE user_id = ? LIMIT 1'
+  )
+    .bind(user.id)
+    .first<{ password_hash: string; token_version?: number }>();
+  const storedHash = credRow?.password_hash || '';
+  const tokenVer = typeof credRow?.token_version === 'number' && credRow.token_version >= 1 ? credRow.token_version : 1;
+  const envPasscode = (c.env.ADMIN_ACCESS_PASSCODE || '').trim();
+  const isOps = user.role === 'admin' || user.role === 'ops_manager';
+
+  let valid = false;
+  if (isOps && envPasscode.length > 0 && passcode) {
+    valid = constantTimeEqualStrings(passcode, envPasscode);
+  } else if (isOps && envPasscode.length > 0 && password && constantTimeEqualStrings(password, envPasscode)) {
+    valid = true;
+  }
+  if (!valid && storedHash && password) {
+    valid = await verifyPassword(password, storedHash);
+  }
+
+  if (!valid) {
+    return c.json(
+      {
+        error:
+          isOps && !storedHash && !envPasscode
+            ? 'Operations account has not been claimed yet. Complete Initial Team Setup first.'
+            : 'Invalid email or password.',
+      },
+      401
+    );
+  }
+
+  const secret = await getWorkerSigningSecret(c.env);
+  const token = await signSessionToken(user, secret, tokenVer);
+  c.header('Set-Cookie', buildSessionCookieHeader(token, isWorkerHttps(c.req.raw)));
+  return c.json({ token, user });
+});
+
+app.post('/api/auth/claim-admin', async (c) => {
+  const rate = checkWorkerAuthRateLimit(`claim:${getWorkerClientIp(c.req.raw)}`, 10, 15 * 60 * 1000);
+  if (!rate.allowed) {
+    c.header('Retry-After', String(rate.retryAfterSec));
+    return c.json({ error: 'Too many setup attempts. Please wait a few minutes.' }, 429);
+  }
+
+  const { needsAdminSetup, passcodeConfigured } = await getWorkerAuthSetupState(c.env);
+  if (passcodeConfigured) {
+    return c.json(
+      { error: 'Operations sign-in is configured via environment passcode. Use Team Sign In.' },
+      409
+    );
+  }
+  if (!needsAdminSetup) {
+    return c.json(
+      { error: 'Initial team setup is already locked. Please sign in with your password.' },
+      409
+    );
+  }
+
+  const body = await c.req.json<{
+    userId?: string;
+    password?: string;
+    partnerPassword?: string;
+  }>();
+  const userId = String(body.userId || '').trim();
+  const password = String(body.password || '');
+  const partnerPassword = String(body.partnerPassword || '');
+
+  const targetRow = await c.env.DB.prepare(
+    "SELECT * FROM users WHERE id = ? AND role IN ('admin', 'ops_manager') LIMIT 1"
+  )
+    .bind(userId)
+    .first<Record<string, unknown>>();
+  if (!targetRow) {
+    return c.json({ error: 'Select a valid operations lead account.' }, 400);
+  }
+  if (password.length < 8) {
+    return c.json({ error: 'Password must be at least 8 characters.' }, 400);
+  }
+  if (partnerPassword && partnerPassword.length < 8) {
+    return c.json({ error: 'Co-lead password must be at least 8 characters if provided.' }, 400);
+  }
+
+  const target = rowToUser(targetRow);
+  const now = new Date().toISOString();
+  const hash1 = await hashPassword(password);
+  const stmts: D1PreparedStatement[] = [
+    c.env.DB.prepare(
+      'INSERT OR IGNORE INTO auth_credentials (user_id, password_hash, token_version, updated_at) VALUES (?, ?, 1, ?)'
+    ).bind(target.id, hash1, now),
+  ];
+
+  if (partnerPassword) {
+    const peerRow = await c.env.DB.prepare(
+      "SELECT id FROM users WHERE id != ? AND role IN ('admin', 'ops_manager') LIMIT 1"
+    )
+      .bind(target.id)
+      .first<{ id: string }>();
+    if (peerRow) {
+      const hash2 = await hashPassword(partnerPassword);
+      stmts.push(
+        c.env.DB.prepare(
+          'INSERT OR IGNORE INTO auth_credentials (user_id, password_hash, token_version, updated_at) VALUES (?, ?, 1, ?)'
+        ).bind(peerRow.id, hash2, now)
+      );
+    }
+  }
+
+  await c.env.DB.batch(stmts);
+  await appendAudit(c.env.DB, target, 'CLAIM_ADMIN_ACCESS', target.id, 'Completed one-time initial operations setup');
+
+  const secret = await getWorkerSigningSecret(c.env);
+  const token = await signSessionToken(target, secret, 1);
+  c.header('Set-Cookie', buildSessionCookieHeader(token, isWorkerHttps(c.req.raw)));
+  return c.json({ token, user: target }, 201);
+});
+
+app.post('/api/auth/logout', (c) => {
+  const { viaCookie } = extractWorkerToken(c.req.raw);
+  if (viaCookie && !verifyWorkerCookieOriginOrHeader(c.req.raw)) {
+    return c.json({ error: 'Invalid request origin.' }, 403);
+  }
+  c.header('Set-Cookie', buildSessionCookieHeader('', isWorkerHttps(c.req.raw), true));
+  return c.json({ ok: true });
+});
+
+app.post('/api/auth/change-password', async (c) => {
+  const { actor, viaCookie } = await resolveAuthenticatedActor(c.env, c.req.raw);
+  if (!actor) return c.json({ error: 'Authentication required.' }, 401);
+  if (viaCookie && !verifyWorkerCookieOriginOrHeader(c.req.raw)) {
+    return c.json({ error: 'Invalid request origin.' }, 403);
+  }
+
+  const rate = checkWorkerAuthRateLimit(`pwd:${actor.id}`, 8, 15 * 60 * 1000);
+  if (!rate.allowed) {
+    c.header('Retry-After', String(rate.retryAfterSec));
+    return c.json({ error: 'Too many password change attempts. Please wait a few minutes.' }, 429);
+  }
+
+  const body = await c.req.json<{ currentPassword?: string; newPassword?: string }>();
+  const currentPassword = String(body.currentPassword || '');
+  const newPassword = String(body.newPassword || '');
+  if (newPassword.length < 8) {
+    return c.json({ error: 'New password must be at least 8 characters.' }, 400);
+  }
+
+  const credRow = await c.env.DB.prepare(
+    'SELECT password_hash, token_version FROM auth_credentials WHERE user_id = ? LIMIT 1'
+  )
+    .bind(actor.id)
+    .first<{ password_hash: string; token_version?: number }>();
+  const storedHash = credRow?.password_hash || '';
+  const envPasscode = (c.env.ADMIN_ACCESS_PASSCODE || '').trim();
+  const isOps = actor.role === 'admin' || actor.role === 'ops_manager';
+
+  let verifiedCurrent = false;
+  if (storedHash && currentPassword) {
+    verifiedCurrent = await verifyPassword(currentPassword, storedHash);
+  }
+  if (!verifiedCurrent && isOps && envPasscode.length > 0 && currentPassword) {
+    verifiedCurrent = constantTimeEqualStrings(currentPassword, envPasscode);
+  }
+  if (!verifiedCurrent) {
+    return c.json({ error: 'Current password is incorrect.' }, 401);
+  }
+
+  const nextHash = await hashPassword(newPassword);
+  const nextVersion = (typeof credRow?.token_version === 'number' && credRow.token_version >= 1 ? credRow.token_version : 1) + 1;
+  const now = new Date().toISOString();
+
+  await c.env.DB.prepare(
+    `INSERT INTO auth_credentials (user_id, password_hash, token_version, updated_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET password_hash = excluded.password_hash, token_version = excluded.token_version, updated_at = excluded.updated_at`
+  )
+    .bind(actor.id, nextHash, nextVersion, now)
+    .run();
+
+  await appendAudit(c.env.DB, actor, 'CHANGE_PASSWORD', actor.id, 'Updated account password and rotated active sessions');
+
+  const secret = await getWorkerSigningSecret(c.env);
+  const token = await signSessionToken(actor, secret, nextVersion);
+  c.header('Set-Cookie', buildSessionCookieHeader(token, isWorkerHttps(c.req.raw)));
+  return c.json({ token, user: actor });
+});
+
+app.patch('/api/auth/profile', async (c) => {
+  const { actor, viaCookie } = await resolveAuthenticatedActor(c.env, c.req.raw);
+  if (!actor) return c.json({ error: 'Authentication required.' }, 401);
+  if (viaCookie && !verifyWorkerCookieOriginOrHeader(c.req.raw)) {
+    return c.json({ error: 'Invalid request origin.' }, 403);
+  }
+  const body = await c.req.json<{ name?: string; phone?: string; town?: string; title?: string }>();
+  const nextName = body.name && body.name.trim().length >= 2 ? body.name.trim().slice(0, 80) : actor.name;
+  const nextPhone = body.phone && body.phone.trim().length >= 7 ? body.phone.trim().slice(0, 24) : actor.phone;
+  const nextTown = body.town && body.town.trim().length >= 2 ? body.town.trim().slice(0, 80) : actor.town;
+  const nextTitle = body.title !== undefined ? body.title.trim().slice(0, 80) : actor.title;
+
+  await c.env.DB.prepare('UPDATE users SET name = ?, phone = ?, town = ?, title = ? WHERE id = ?')
+    .bind(nextName, nextPhone, nextTown, nextTitle, actor.id)
+    .run();
+
+  const updated: EcosystemUser = {
+    ...actor,
+    name: nextName,
+    phone: nextPhone,
+    town: nextTown,
+    title: nextTitle,
+  };
+  return c.json({ user: updated });
+});
 
 // ── Public Marketplace Routes ──
 
@@ -1324,11 +1830,21 @@ app.post('/api/reports', async (c) => {
 // ── Central Managed Enquiry Submission ──
 
 app.post('/api/enquiries', async (c) => {
-  const actor = await resolveActor(c.env.DB, c.req.raw.headers);
+  const { actor: authedActor } = await resolveAuthenticatedActor(c.env, c.req.raw);
   const body = await c.req.json<Record<string, unknown>>();
   if (!body.listingId || !body.guestName || String(body.guestName).trim().length < 2) {
     return c.json({ error: 'Property and your name are required.' }, 400);
   }
+  const actor: EcosystemUser = authedActor ?? {
+    id: 'guest-public',
+    name: String(body.guestName || 'Marketplace Visitor').slice(0, 80),
+    email: 'guest@azuresquid.in',
+    phone: '',
+    role: 'customer',
+    town: 'Sikkim',
+    title: 'Visitor',
+    active: true,
+  };
   const { lead, error } = await createCrmEnquiry(c.env.DB, actor, {
     listingId: String(body.listingId),
     guestName: String(body.guestName),
@@ -1346,11 +1862,21 @@ app.post('/api/enquiries', async (c) => {
 });
 
 app.post('/api/inquiries', async (c) => {
-  const actor = await resolveActor(c.env.DB, c.req.raw.headers);
+  const { actor: authedActor } = await resolveAuthenticatedActor(c.env, c.req.raw);
   const body = await c.req.json<Record<string, unknown>>();
   if (!body.listingId || !body.guestName) {
     return c.json({ error: 'Listing ID and guest name are required.' }, 400);
   }
+  const actor: EcosystemUser = authedActor ?? {
+    id: 'guest-public',
+    name: String(body.guestName || 'Marketplace Visitor').slice(0, 80),
+    email: 'guest@azuresquid.in',
+    phone: '',
+    role: 'customer',
+    town: 'Sikkim',
+    title: 'Visitor',
+    active: true,
+  };
   const { lead, error } = await createCrmEnquiry(c.env.DB, actor, {
     listingId: String(body.listingId),
     guestName: String(body.guestName),
@@ -1373,11 +1899,27 @@ app.post('/api/inquiries', async (c) => {
   );
 });
 
-// ── Role-Scoped Workspace Bootstrap ──
+// ── Role-Scoped Workspace Auth Guard & Bootstrap ──
+
+app.use('/api/workspace/*', async (c, next) => {
+  const { actor, viaCookie } = await resolveAuthenticatedActor(c.env, c.req.raw);
+  if (!actor) {
+    return c.json({ error: 'Authentication required. Please sign in.' }, 401);
+  }
+  if (
+    viaCookie &&
+    !['GET', 'HEAD', 'OPTIONS'].includes(c.req.method.toUpperCase()) &&
+    !verifyWorkerCookieOriginOrHeader(c.req.raw)
+  ) {
+    return c.json({ error: 'Invalid request origin.' }, 403);
+  }
+  c.set('authActor', actor);
+  await next();
+});
 
 app.get('/api/workspace/bootstrap', async (c) => {
   const db = c.env.DB;
-  const actor = await resolveActor(db, c.req.raw.headers);
+  const actor = c.get('authActor')!;
   const sessionKey = c.req.query('sessionKey') || '';
 
   const savedIds = sessionKey
@@ -1405,9 +1947,18 @@ app.get('/api/workspace/bootstrap', async (c) => {
           .all<Record<string, unknown>>()
   ).results.map(rowToTicket);
 
+  const visibleTeamList =
+    actor.role === 'admin' || actor.role === 'ops_manager'
+      ? (
+          await db
+            .prepare("SELECT * FROM users WHERE role IN ('admin', 'ops_manager') AND active = 1")
+            .all<Record<string, unknown>>()
+        ).results.map(rowToUser)
+      : [actor];
+
   const payload: WorkspaceBootstrapPayload = {
     actor,
-    availableDemoUsers: DEMO_USERS,
+    availableDemoUsers: visibleTeamList,
     notifications,
     supportTickets,
   };
@@ -1625,7 +2176,7 @@ app.get('/api/workspace/bootstrap', async (c) => {
 
 app.post('/api/workspace/properties/submit', async (c) => {
   const db = c.env.DB;
-  const actor = await resolveActor(db, c.req.raw.headers);
+  const actor = c.get('authActor')!;
   if (!['owner', 'admin', 'sales_agent'].includes(actor.role)) {
     return c.json({ error: 'Only property owners or authorized staff can submit listings.' }, 403);
   }
@@ -1781,7 +2332,7 @@ app.post('/api/workspace/properties/submit', async (c) => {
 
 app.patch('/api/workspace/properties/:id/owner-update', async (c) => {
   const db = c.env.DB;
-  const actor = await resolveActor(db, c.req.raw.headers);
+  const actor = c.get('authActor')!;
   const row = await db
     .prepare('SELECT * FROM listings WHERE id = ? LIMIT 1')
     .bind(c.req.param('id'))
@@ -1849,7 +2400,7 @@ app.patch('/api/workspace/properties/:id/owner-update', async (c) => {
 
 app.patch('/api/workspace/appointments/:id/owner-response', async (c) => {
   const db = c.env.DB;
-  const actor = await resolveActor(db, c.req.raw.headers);
+  const actor = c.get('authActor')!;
   const aptRow = await db
     .prepare('SELECT * FROM appointments WHERE id = ? LIMIT 1')
     .bind(c.req.param('id'))
@@ -1922,7 +2473,7 @@ app.patch('/api/workspace/appointments/:id/owner-response', async (c) => {
 
 app.patch('/api/workspace/verifications/:propertyId', async (c) => {
   const db = c.env.DB;
-  const actor = await resolveActor(db, c.req.raw.headers);
+  const actor = c.get('authActor')!;
   if (!['verification_agent', 'admin', 'ops_manager'].includes(actor.role)) {
     return c.json({ error: 'Verification permissions required.' }, 403);
   }
@@ -2029,7 +2580,7 @@ app.patch('/api/workspace/verifications/:propertyId', async (c) => {
 
 app.patch('/api/workspace/verifications/:propertyId/assign', async (c) => {
   const db = c.env.DB;
-  const actor = await resolveActor(db, c.req.raw.headers);
+  const actor = c.get('authActor')!;
   if (!['admin', 'ops_manager', 'verification_agent'].includes(actor.role)) {
     return c.json({ error: 'Operations permissions required.' }, 403);
   }
@@ -2072,7 +2623,7 @@ app.patch('/api/workspace/verifications/:propertyId/assign', async (c) => {
 
 app.patch('/api/workspace/leads/:id/assign', async (c) => {
   const db = c.env.DB;
-  const actor = await resolveActor(db, c.req.raw.headers);
+  const actor = c.get('authActor')!;
   if (!['admin', 'ops_manager'].includes(actor.role)) {
     return c.json({ error: 'Only Admin or Operations Manager can reassign leads.' }, 403);
   }
@@ -2128,7 +2679,7 @@ app.patch('/api/workspace/leads/:id/assign', async (c) => {
 
 app.patch('/api/workspace/leads/:id/stage', async (c) => {
   const db = c.env.DB;
-  const actor = await resolveActor(db, c.req.raw.headers);
+  const actor = c.get('authActor')!;
   if (!['admin', 'ops_manager', 'sales_agent'].includes(actor.role)) {
     return c.json({ error: 'Sales or Operations role required.' }, 403);
   }
@@ -2272,7 +2823,7 @@ app.patch('/api/workspace/leads/:id/stage', async (c) => {
 
 app.post('/api/workspace/leads/:id/notes', async (c) => {
   const db = c.env.DB;
-  const actor = await resolveActor(db, c.req.raw.headers);
+  const actor = c.get('authActor')!;
   if (!['admin', 'ops_manager', 'sales_agent'].includes(actor.role)) {
     return c.json({ error: 'Only Sales or Operations staff can add internal CRM notes.' }, 403);
   }
@@ -2314,7 +2865,7 @@ app.post('/api/workspace/leads/:id/notes', async (c) => {
 
 app.post('/api/workspace/appointments', async (c) => {
   const db = c.env.DB;
-  const actor = await resolveActor(db, c.req.raw.headers);
+  const actor = c.get('authActor')!;
   if (!['admin', 'ops_manager', 'sales_agent'].includes(actor.role)) {
     return c.json({ error: 'Only Sales or Operations staff can schedule visits.' }, 403);
   }
@@ -2422,7 +2973,7 @@ app.post('/api/workspace/appointments', async (c) => {
 
 app.patch('/api/workspace/deals/:id', async (c) => {
   const db = c.env.DB;
-  const actor = await resolveActor(db, c.req.raw.headers);
+  const actor = c.get('authActor')!;
   if (actor.role !== 'admin') {
     return c.json({ error: 'Only Admin / Founder can update commission settlement records.' }, 403);
   }
@@ -2446,7 +2997,7 @@ app.patch('/api/workspace/deals/:id', async (c) => {
 
 app.post('/api/workspace/tickets', async (c) => {
   const db = c.env.DB;
-  const actor = await resolveActor(db, c.req.raw.headers);
+  const actor = c.get('authActor')!;
   const { subject, message } = await c.req.json<{ subject?: string; message?: string }>();
   if (!subject || !message) {
     return c.json({ error: 'Subject and message are required.' }, 400);
@@ -2483,7 +3034,7 @@ app.post('/api/workspace/tickets', async (c) => {
 
 app.patch('/api/workspace/tickets/:id', async (c) => {
   const db = c.env.DB;
-  const actor = await resolveActor(db, c.req.raw.headers);
+  const actor = c.get('authActor')!;
   if (!['admin', 'ops_manager'].includes(actor.role)) {
     return c.json({ error: 'Operations permissions required.' }, 403);
   }
@@ -2506,9 +3057,107 @@ app.patch('/api/workspace/tickets/:id', async (c) => {
   return c.json({ ticket });
 });
 
+app.patch('/api/workspace/users/:id', async (c) => {
+  const db = c.env.DB;
+  const actor = c.get('authActor')!;
+  if (actor.role !== 'admin') {
+    return c.json({ error: 'Only Admin / Founder can govern account access and credentials.' }, 403);
+  }
+  const targetRow = await db
+    .prepare('SELECT * FROM users WHERE id = ? LIMIT 1')
+    .bind(c.req.param('id'))
+    .first<Record<string, unknown>>();
+  if (!targetRow) {
+    return c.json({ error: 'User account not found.' }, 404);
+  }
+  const target = rowToUser(targetRow);
+
+  const body = await c.req.json<{
+    active?: boolean;
+    kycStatus?: 'verified' | 'pending' | 'rejected';
+    role?: UserRole;
+    newPassword?: string;
+  }>();
+
+  if (target.id === actor.id && body.active === false) {
+    return c.json({ error: 'You cannot deactivate your own active admin account.' }, 400);
+  }
+  if (target.id === actor.id && body.role && body.role !== 'admin') {
+    return c.json({ error: 'You cannot downgrade your own admin role.' }, 400);
+  }
+
+  const changes: string[] = [];
+  let shouldBumpVersion = false;
+
+  if (typeof body.active === 'boolean' && body.active !== target.active) {
+    target.active = body.active;
+    changes.push(body.active ? 'activated account' : 'suspended account');
+    if (!body.active) shouldBumpVersion = true;
+  }
+  if (body.kycStatus && ['verified', 'pending', 'rejected'].includes(body.kycStatus)) {
+    target.kycStatus = body.kycStatus;
+    changes.push(`kyc=${body.kycStatus}`);
+  }
+  if (
+    body.role &&
+    ['customer', 'owner', 'ops_manager', 'admin'].includes(body.role) &&
+    body.role !== target.role
+  ) {
+    target.role = body.role;
+    changes.push(`role=${body.role}`);
+    shouldBumpVersion = true;
+  }
+
+  await db
+    .prepare('UPDATE users SET active = ?, kyc_status = ?, role = ? WHERE id = ?')
+    .bind(target.active ? 1 : 0, target.kycStatus || 'verified', target.role, target.id)
+    .run();
+
+  const existingCred = await db
+    .prepare('SELECT password_hash, token_version FROM auth_credentials WHERE user_id = ? LIMIT 1')
+    .bind(target.id)
+    .first<{ password_hash: string; token_version?: number }>();
+  const currentVersion =
+    typeof existingCred?.token_version === 'number' && existingCred.token_version >= 1
+      ? existingCred.token_version
+      : 1;
+  const nextVersion = currentVersion + 1;
+  const now = new Date().toISOString();
+
+  if (body.newPassword !== undefined && body.newPassword !== '') {
+    if (body.newPassword.length < 8) {
+      return c.json({ error: 'Password must be at least 8 characters.' }, 400);
+    }
+    const nextHash = await hashPassword(body.newPassword);
+    await db
+      .prepare(
+        `INSERT INTO auth_credentials (user_id, password_hash, token_version, updated_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET password_hash = excluded.password_hash, token_version = excluded.token_version, updated_at = excluded.updated_at`
+      )
+      .bind(target.id, nextHash, nextVersion, now)
+      .run();
+    changes.push('reset password');
+  } else if (shouldBumpVersion && existingCred) {
+    await db
+      .prepare('UPDATE auth_credentials SET token_version = ?, updated_at = ? WHERE user_id = ?')
+      .bind(nextVersion, now, target.id)
+      .run();
+  }
+
+  await appendAudit(
+    db,
+    actor,
+    'GOVERN_USER_ACCOUNT',
+    target.id,
+    changes.length > 0 ? `${target.name}: ${changes.join(', ')}` : `Reviewed ${target.name}`
+  );
+  return c.json({ user: target });
+});
+
 app.post('/api/workspace/notifications/read', async (c) => {
   const db = c.env.DB;
-  const actor = await resolveActor(db, c.req.raw.headers);
+  const actor = c.get('authActor')!;
   await db
     .prepare('UPDATE notifications SET read = 1 WHERE user_id = ?')
     .bind(actor.id)
@@ -2741,6 +3390,15 @@ app.get('/dashboard', (c) =>
     title: 'Operations Portal | Azure Squid Properties',
     description: 'Role-scoped Azure Squid workspace.',
     canonicalPath: '/dashboard',
+    noindex: true,
+  })
+);
+
+app.get('/login', (c) =>
+  serveSeoHtml(c, {
+    title: 'Sign In | Azure Squid Properties',
+    description: 'Sign in or create an Azure Squid Properties account.',
+    canonicalPath: '/login',
     noindex: true,
   })
 );

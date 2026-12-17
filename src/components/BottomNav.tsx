@@ -13,7 +13,7 @@ import { useEcosystem } from '../context/EcosystemContext';
 export function BottomNav() {
   const { pathname } = useLocation();
   const { savedIds, setSearchOpen, setMenuOpen } = useMarketplace();
-  const { unreadNotifications } = useEcosystem();
+  const { actor, unreadNotifications } = useEcosystem();
   const prefersReducedMotion = useReducedMotion();
   const isHome = pathname === '/';
 
@@ -85,21 +85,25 @@ export function BottomNav() {
         </button>
 
         <Link
-          to="/dashboard"
+          to={actor ? '/dashboard' : '/login'}
           tabIndex={isInteractive ? undefined : -1}
           className={`relative h-12 flex flex-col items-center justify-center gap-0.5 rounded-xl text-[10.5px] font-semibold transition-all ${
-            isPortal
+            isPortal || pathname.startsWith('/login')
               ? 'text-white bg-[#0B1A30] shadow-sm'
               : 'text-[#0B1A30] bg-[#0088FF]/10 border border-[#0088FF]/20'
           }`}
         >
           <div className="relative">
-            <LayoutDashboard className={`w-[18px] h-[18px] ${isPortal ? 'text-[#00D4FF]' : 'text-[#1155CC]'}`} />
-            {unreadNotifications > 0 && (
+            <LayoutDashboard
+              className={`w-[18px] h-[18px] ${
+                isPortal || pathname.startsWith('/login') ? 'text-[#00D4FF]' : 'text-[#1155CC]'
+              }`}
+            />
+            {actor && unreadNotifications > 0 && (
               <span className="absolute -top-1 -right-1.5 w-2 h-2 rounded-full bg-[#0088FF]" />
             )}
           </div>
-          <span>Portal</span>
+          <span>{actor ? 'Portal' : 'Sign In'}</span>
         </Link>
 
         <Link

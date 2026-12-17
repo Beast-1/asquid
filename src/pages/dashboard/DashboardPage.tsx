@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  ArrowUpRight,
+  BarChart3,
   Bell,
   Briefcase,
   Building2,
   Calendar,
+  CalendarClock,
   CheckCircle2,
   ClipboardCheck,
   Clock,
@@ -15,6 +18,7 @@ import {
   HelpCircle,
   LayoutDashboard,
   ListChecks,
+  LogOut,
   Menu,
   MessageSquare,
   PlusCircle,
@@ -47,16 +51,19 @@ interface SidebarGroup {
 function normalizeOpsTab(requested: string): string {
   const map: Record<string, string> = {
     dashboard: 'dashboard',
-    analytics: 'dashboard',
+    analytics: 'analytics',
     task_split: 'task_split',
     leads_enquiries: 'leads_enquiries',
     lead_assignment: 'leads_enquiries',
     follow_ups: 'leads_enquiries',
-    appointments: 'appointments',
     deals_closures: 'leads_enquiries',
+    appointments: 'appointments',
     property_verification: 'property_verification',
-    pending_approvals: 'pending_approvals',
+    pending_approvals: 'property_verification',
     verification_documents: 'property_verification',
+    pending_kyc: 'property_verification',
+    verification_history: 'property_verification',
+    rejection_reasons: 'property_verification',
     all_properties: 'all_properties',
     rental_properties: 'all_properties',
     pg_coliving: 'all_properties',
@@ -90,21 +97,32 @@ function getSidebarForRole(
   counts: {
     pendingVerifyCount: number;
     openLeadsCount: number;
+    upcomingVisitsCount: number;
     openTicketsCount: number;
   }
 ): SidebarGroup[] {
   if (role === 'customer') {
     return [
       {
-        heading: 'CUSTOMER PORTAL',
+        heading: 'Discover & Shortlist',
         items: [
           { id: 'overview', label: 'Overview', icon: LayoutDashboard },
           { id: 'explore', label: 'Explore Properties', icon: Search },
           { id: 'saved', label: 'Saved Properties', icon: Heart },
-          { id: 'enquiries', label: 'My Enquiries', icon: MessageSquare },
-          { id: 'appointments', label: 'My Appointments', icon: Calendar },
           { id: 'recent', label: 'Recently Viewed', icon: Clock },
+        ],
+      },
+      {
+        heading: 'Enquiries & Visits',
+        items: [
+          { id: 'enquiries', label: 'My Enquiries', icon: MessageSquare },
+          { id: 'appointments', label: 'Upcoming Visits', icon: Calendar },
           { id: 'notifications', label: 'Notifications', icon: Bell },
+        ],
+      },
+      {
+        heading: 'Account',
+        items: [
           { id: 'profile', label: 'My Profile', icon: User },
           { id: 'support', label: 'Help & Support', icon: HelpCircle },
         ],
@@ -115,59 +133,85 @@ function getSidebarForRole(
   if (role === 'owner') {
     return [
       {
-        heading: 'PROPERTY OWNER & PG',
+        heading: 'Portfolio',
         items: [
           { id: 'overview', label: 'Overview', icon: LayoutDashboard },
           { id: 'properties', label: 'My Properties', icon: Building2 },
           { id: 'submit', label: 'Submit New Property', icon: PlusCircle },
-          { id: 'status', label: 'Listing Status', icon: ListChecks },
-          { id: 'availability', label: 'Availability Management', icon: CheckCircle2 },
+          { id: 'status', label: 'Verification Status', icon: ListChecks },
+        ],
+      },
+      {
+        heading: 'Operations',
+        items: [
+          { id: 'availability', label: 'Availability & Beds', icon: CheckCircle2 },
           { id: 'visits', label: 'Visit Requests', icon: Calendar },
+          { id: 'documents', label: 'Documents & KYC', icon: FileCheck2 },
+        ],
+      },
+      {
+        heading: 'Account',
+        items: [
           { id: 'notifications', label: 'Notifications', icon: Bell },
-          { id: 'documents', label: 'Documents & Verification', icon: FileCheck2 },
           { id: 'settings', label: 'Account Settings', icon: Settings },
         ],
       },
     ];
   }
 
-  // Streamlined 2-Person Founding & Operations Workspace
   return [
     {
-      heading: 'COMMAND DESK',
+      heading: 'Command Desk',
       items: [
         { id: 'dashboard', label: 'Command Overview', icon: LayoutDashboard },
+        { id: 'analytics', label: 'Analytics & Funnel', icon: BarChart3 },
         { id: 'task_split', label: '2-Person Task Split', icon: Columns2 },
       ],
     },
     {
-      heading: 'DAILY OPERATIONS',
+      heading: 'CRM & Site Visits',
       items: [
         {
           id: 'leads_enquiries',
-          label: 'CRM & Site Visits',
+          label: 'CRM Pipeline',
           icon: Briefcase,
           badgeCount: counts.openLeadsCount || undefined,
         },
         {
-          id: 'property_verification',
-          label: 'Inventory & Verification',
-          icon: ClipboardCheck,
-          badgeCount: counts.pendingVerifyCount || undefined,
+          id: 'appointments',
+          label: 'Site Visits',
+          icon: CalendarClock,
+          badgeCount: counts.upcomingVisitsCount || undefined,
         },
       ],
     },
     {
-      heading: 'REVENUE & GOVERNANCE',
+      heading: 'Supply & Verification',
+      items: [
+        {
+          id: 'property_verification',
+          label: 'Verification Queue',
+          icon: ClipboardCheck,
+          badgeCount: counts.pendingVerifyCount || undefined,
+        },
+        {
+          id: 'all_properties',
+          label: 'Property Inventory',
+          icon: Building2,
+        },
+      ],
+    },
+    {
+      heading: 'Finance & Governance',
       items: [
         { id: 'revenue', label: 'Deals & Settlements', icon: TrendingUp },
         {
           id: 'support_tickets',
-          label: 'Support & Directory',
+          label: 'Directory & Support',
           icon: HelpCircle,
           badgeCount: counts.openTicketsCount || undefined,
         },
-        { id: 'staff_permissions', label: 'Audit & Division Rules', icon: Shield },
+        { id: 'staff_permissions', label: 'Audit & Governance', icon: Shield },
       ],
     },
   ];
@@ -175,17 +219,19 @@ function getSidebarForRole(
 
 export function DashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const {
     actor,
-    availableUsers,
-    switchDemoUser,
+    authLoading,
+    signOut,
     workspace,
     workspaceLoading,
     unreadNotifications,
   } = useEcosystem();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  const isOpsUser = actor.role !== 'customer' && actor.role !== 'owner';
+  const actorRole: UserRole = actor?.role ?? 'customer';
+  const isOpsUser = actorRole !== 'customer' && actorRole !== 'owner';
 
   const sidebarCounts = useMemo(() => {
     const ops = workspace?.opsData;
@@ -199,15 +245,18 @@ export function DashboardPage() {
     const openLeadsCount = (ops?.leads ?? []).filter(
       (l) => l.stage !== 'closed_won' && l.stage !== 'closed_lost'
     ).length;
+    const upcomingVisitsCount = (ops?.appointments ?? []).filter(
+      (a) => a.status === 'pending_owner' || a.status === 'confirmed' || a.status === 'rescheduled'
+    ).length;
     const openTicketsCount = (workspace?.supportTickets ?? []).filter(
       (t) => t.status !== 'resolved'
     ).length;
-    return { pendingVerifyCount, openLeadsCount, openTicketsCount };
+    return { pendingVerifyCount, openLeadsCount, upcomingVisitsCount, openTicketsCount };
   }, [workspace]);
 
   const sidebarGroups = useMemo(
-    () => getSidebarForRole(actor.role, sidebarCounts),
-    [actor.role, sidebarCounts]
+    () => getSidebarForRole(actorRole, sidebarCounts),
+    [actorRole, sidebarCounts]
   );
 
   const allTabIds = useMemo(
@@ -218,8 +267,6 @@ export function DashboardPage() {
   const rawRequestedTab = searchParams.get('tab') || (isOpsUser ? 'dashboard' : 'overview');
   const resolvedTab = isOpsUser ? normalizeOpsTab(rawRequestedTab) : rawRequestedTab;
   const activeTab = allTabIds.includes(resolvedTab) ? resolvedTab : allTabIds[0] || 'dashboard';
-
-  // Keep original semantic sub-tab view if caller linked directly to appointments / pending_approvals / all_properties / activity_log / etc.
   const effectiveOpsTab = isOpsUser ? rawRequestedTab : activeTab;
 
   useEffect(() => {
@@ -233,25 +280,48 @@ export function DashboardPage() {
     setMobileNavOpen(false);
   };
 
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-[#FAFAF7] max-w-[1440px] mx-auto px-4 sm:px-6 py-10 space-y-5">
+        <div className="h-14 bg-white border border-[#E4E6E1] rounded-xl animate-pulse" />
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          <div className="h-96 bg-white border border-[#E4E6E1] rounded-xl animate-pulse" />
+          <div className="lg:col-span-3 h-96 bg-white border border-[#E4E6E1] rounded-xl animate-pulse" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!actor) {
+    return <Navigate to="/login" state={{ from: '/dashboard' }} replace />;
+  }
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate('/login', { replace: true });
+  };
+
   const roleMeta = ROLE_META[actor.role];
-  const opsTeam = availableUsers.filter((u) => u.role === 'admin' || u.role === 'ops_manager');
-  const partnerPeer = opsTeam.find((u) => u.id !== actor.id);
+
+  const activeNavLabel =
+    sidebarGroups.flatMap((g) => g.items).find((i) => i.id === activeTab)?.label ||
+    activeTab.replace(/_/g, ' ');
 
   const SidebarBody = (
     <div className="flex flex-col h-full">
-      {/* Operator Identity Card */}
-      <div className="px-4 py-4 border-b border-[#E4E6E1] space-y-2.5">
+      {/* User / Workspace Identity */}
+      <div className="px-4 py-4 border-b border-[#E4E6E1] space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#1155CC] font-semibold">
-            {isOpsUser ? 'ASQUID DESK' : 'PORTAL'}
+          <span className="text-[11px] font-semibold text-[#1155CC]">
+            {isOpsUser ? 'Operations Console' : roleMeta.shortTag}
           </span>
           {isOpsUser && (
-            <span className="font-mono text-[10px] text-[#5A687A] tabular-nums">2-Person Team</span>
+            <span className="text-[11px] text-[#5A687A] tabular-nums">2-Person Desk</span>
           )}
         </div>
 
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#0B1A30] text-white font-mono text-xs font-semibold flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-lg bg-[#0B1A30] text-white font-mono text-xs font-semibold flex items-center justify-center shrink-0">
             {getInitials(actor.name)}
           </div>
           <div className="min-w-0">
@@ -261,7 +331,7 @@ export function DashboardPage() {
         </div>
       </div>
 
-      {/* Navigation */}
+      {/* Navigation Groups */}
       <nav
         aria-label="Workspace Sections"
         className="flex-1 overflow-y-auto panel-scrollbar px-3 py-4 space-y-5"
@@ -269,7 +339,7 @@ export function DashboardPage() {
         {sidebarGroups.map((group, idx) => (
           <div key={group.heading || idx} className="space-y-1">
             {group.heading && (
-              <div className="px-2.5 pb-1 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#5A687A]">
+              <div className="px-2.5 pb-1 text-[11px] font-semibold text-[#5A687A]">
                 {group.heading}
               </div>
             )}
@@ -281,19 +351,23 @@ export function DashboardPage() {
                   key={item.id}
                   type="button"
                   onClick={() => selectTab(item.id)}
-                  className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                  className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                     active
-                      ? 'bg-[#0B1A30] text-white'
+                      ? 'bg-[#0B1A30] text-white shadow-xs'
                       : 'text-[#334155] hover:bg-[#F3F2EC] hover:text-[#0B1A30]'
                   }`}
                 >
                   <span className="flex items-center gap-2.5 min-w-0 truncate">
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <Icon
+                      className={`w-4 h-4 shrink-0 ${
+                        active ? 'text-[#00D4FF]' : 'text-[#5A687A]'
+                      }`}
+                    />
                     <span className="truncate">{item.label}</span>
                   </span>
                   {item.id === 'notifications' && unreadNotifications > 0 ? (
                     <span
-                      className={`font-mono text-[10px] tabular-nums ${
+                      className={`font-mono text-[11px] tabular-nums font-semibold ${
                         active ? 'text-[#00D4FF]' : 'text-[#1155CC]'
                       }`}
                     >
@@ -301,7 +375,7 @@ export function DashboardPage() {
                     </span>
                   ) : typeof item.badgeCount === 'number' && item.badgeCount > 0 ? (
                     <span
-                      className={`font-mono text-[10px] tabular-nums ${
+                      className={`font-mono text-[11px] tabular-nums font-semibold ${
                         active ? 'text-[#00D4FF]' : 'text-[#5A687A]'
                       }`}
                     >
@@ -315,52 +389,45 @@ export function DashboardPage() {
         ))}
       </nav>
 
-      {/* Partner Quick Switch Footer (Operations Only) */}
-      {isOpsUser && partnerPeer && (
-        <div className="p-3 border-t border-[#E4E6E1] bg-[#FAFAF7]">
-          <div className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#5A687A]">
-            Co-Lead on Duty
-          </div>
-          <div className="mt-1 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-[#0B1A30] truncate">
-                {partnerPeer.name}
-              </div>
-              <div className="text-[11px] text-[#5A687A] truncate">
-                {partnerPeer.role === 'admin' ? 'Supply & Verification' : 'Client CRM & Visits'}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => switchDemoUser(partnerPeer.id)}
-              className="px-2.5 py-1 text-[11px] font-medium text-[#1155CC] border border-[#E4E6E1] bg-white hover:border-[#1155CC] rounded-md whitespace-nowrap cursor-pointer"
-            >
-              Switch
-            </button>
-          </div>
-        </div>
-      )}
+      {/* Sidebar Footer Context */}
+      <div className="p-3.5 border-t border-[#E4E6E1] bg-[#FAFAF7] space-y-2.5">
+        <Link
+          to="/explore"
+          className="flex items-center justify-between gap-2 text-xs font-medium text-[#0B1A30] hover:text-[#1155CC] transition-colors"
+        >
+          <span>Browse Marketplace</span>
+          <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+        </Link>
+        <button
+          type="button"
+          onClick={handleSignOut}
+          className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-[#334155] hover:text-[#DC2626] bg-white border border-[#E4E6E1] hover:border-[#DC2626]/40 rounded-lg transition-colors cursor-pointer"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          Sign Out
+        </button>
+      </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-[#FAFAF7] text-[#0B1A30] pb-20 md:pb-8">
+    <div className="min-h-screen bg-[#FAFAF7] text-[#0B1A30] pb-20 md:pb-10">
       <SeoHead
         title={`${roleMeta.label} | Azure Squid Properties`}
-        description="Role-scoped Azure Squid two-person operations, verification, owner inventory, and enquiry workspace."
+        description="Role-scoped Azure Squid workspace for customers, property owners, and two-person operations across Sikkim and Darjeeling."
         canonicalPath="/dashboard"
         noindex
       />
 
-      {/* Architectural Top Bar */}
-      <div className="bg-white border-b border-[#E4E6E1] sticky top-16 md:top-[72px] z-30">
+      {/* Compact Sticky Workspace Top Navigation */}
+      <div className="bg-white/95 backdrop-blur-md border-b border-[#E4E6E1] sticky top-16 md:top-[72px] z-30">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open workspace sidebar"
-              className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#E4E6E1] text-[#0B1A30] cursor-pointer"
+              className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#E4E6E1] text-[#0B1A30] hover:border-[#0088FF] cursor-pointer"
             >
               <Menu className="w-4 h-4" />
             </button>
@@ -368,87 +435,75 @@ export function DashboardPage() {
             <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs min-w-0">
               <Link
                 to="/"
-                className="inline-flex items-center gap-1 font-medium text-[#5A687A] hover:text-[#1155CC] whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 font-medium text-[#5A687A] hover:text-[#1155CC] whitespace-nowrap transition-colors"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Marketplace</span>
               </Link>
               <span className="text-[#E4E6E1]">/</span>
-              <span className="font-semibold text-[#0B1A30] truncate">
+              <span className="font-semibold text-[#0B1A30] truncate whitespace-nowrap">
                 {isOpsUser ? actor.name : roleMeta.label}
               </span>
               <span className="text-[#E4E6E1] hidden sm:inline">/</span>
-              <span className="text-[#5A687A] capitalize truncate hidden sm:inline">
-                {activeTab.replace(/_/g, ' ')}
+              <span className="text-[#5A687A] truncate hidden sm:inline whitespace-nowrap">
+                {activeNavLabel}
               </span>
             </nav>
           </div>
 
-          {/* Right controls: 2-Person Quick Toggle on desktop + Account Switcher */}
-          <div className="flex items-center gap-2.5 shrink-0">
-            {isOpsUser && opsTeam.length === 2 && (
-              <div
-                className="hidden md:inline-flex items-center bg-[#FAFAF7] border border-[#E4E6E1] rounded-lg p-0.5"
-                role="group"
-                aria-label="Switch between the two operations leads"
+          {/* Right Controls: Notifications + Signed-in Badge + Sign Out */}
+          <div className="flex items-center gap-2 shrink-0">
+            {!isOpsUser && (
+              <button
+                type="button"
+                onClick={() => selectTab('notifications')}
+                aria-label="Open notifications"
+                className="relative inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[#E4E6E1] bg-[#FAFAF7] text-[#0B1A30] hover:border-[#0088FF] transition-colors cursor-pointer"
               >
-                {opsTeam.map((op) => {
-                  const selected = op.id === actor.id;
-                  return (
-                    <button
-                      key={op.id}
-                      type="button"
-                      onClick={() => switchDemoUser(op.id)}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                        selected
-                          ? 'bg-[#0B1A30] text-white'
-                          : 'text-[#5A687A] hover:text-[#0B1A30]'
-                      }`}
-                    >
-                      {op.name.split(' ')[0]} ·{' '}
-                      {op.role === 'admin' ? 'Supply' : 'CRM'}
-                    </button>
-                  );
-                })}
-              </div>
+                <Bell className="w-4 h-4" />
+                {unreadNotifications > 0 && (
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#1155CC]" />
+                )}
+              </button>
             )}
 
-            <select
-              id="role-switcher"
-              aria-label="Switch active workspace account"
-              value={actor.id}
-              onChange={(e) => switchDemoUser(e.target.value)}
-              className="px-3 py-1.5 text-xs font-medium text-[#0B1A30] bg-[#FAFAF7] border border-[#E4E6E1] hover:border-[#0088FF] rounded-lg focus:outline-none focus:border-[#0088FF] cursor-pointer whitespace-nowrap"
+            <div className="hidden sm:inline-flex items-center gap-2 px-3 h-9 rounded-lg border border-[#E4E6E1] bg-[#FAFAF7] text-xs font-medium text-[#0B1A30] whitespace-nowrap">
+              <span className="text-[#1155CC] font-semibold">{roleMeta.shortTag}</span>
+              <span className="text-[#E4E6E1]">|</span>
+              <span>{actor.name}</span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="inline-flex items-center gap-1.5 px-3 h-9 text-xs font-semibold text-[#334155] hover:text-[#DC2626] bg-[#FAFAF7] border border-[#E4E6E1] hover:border-[#DC2626]/40 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
             >
-              {availableUsers.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {ROLE_META[u.role].shortTag} — {u.name}
-                </option>
-              ))}
-            </select>
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Sign Out</span>
+            </button>
           </div>
         </div>
       </div>
 
       {/* Main Split Workspace */}
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 flex gap-6 items-start">
-        <aside className="hidden lg:block w-64 shrink-0 bg-white border border-[#E4E6E1] rounded-lg sticky top-[148px] max-h-[calc(100vh-170px)] overflow-hidden">
+        <aside className="hidden lg:block w-64 shrink-0 bg-white border border-[#E4E6E1] rounded-xl sticky top-[148px] max-h-[calc(100vh-170px)] overflow-hidden">
           {SidebarBody}
         </aside>
 
         <main className="flex-1 min-w-0">
           {workspaceLoading ? (
-            <div className="space-y-4">
-              <div className="h-20 bg-white border border-[#E4E6E1] rounded-lg animate-pulse" />
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="space-y-5">
+              <div className="h-20 bg-white border border-[#E4E6E1] rounded-xl animate-pulse" />
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 {[1, 2, 3, 4].map((i) => (
                   <div
                     key={i}
-                    className="h-24 bg-white border border-[#E4E6E1] rounded-lg animate-pulse"
+                    className="h-28 bg-white border border-[#E4E6E1] rounded-xl animate-pulse"
                   />
                 ))}
               </div>
-              <div className="h-64 bg-white border border-[#E4E6E1] rounded-lg animate-pulse" />
+              <div className="h-72 bg-white border border-[#E4E6E1] rounded-xl animate-pulse" />
             </div>
           ) : actor.role === 'customer' ? (
             <CustomerViews
@@ -477,14 +532,15 @@ export function DashboardPage() {
             onClick={() => setMobileNavOpen(false)}
           />
           <div className="relative z-10 w-72 max-w-[85vw] bg-white h-full border-r border-[#E4E6E1] flex flex-col">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-[#E4E6E1]">
+            <div className="flex items-center justify-between px-4 py-3.5 border-b border-[#E4E6E1]">
               <span className="font-display text-sm font-semibold text-[#0B1A30]">
-                Workspace Navigation
+                Workspace Menu
               </span>
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
-                className="p-1.5 rounded-lg text-[#5A687A] hover:text-[#0B1A30]"
+                aria-label="Close workspace sidebar"
+                className="p-1.5 rounded-lg text-[#5A687A] hover:text-[#0B1A30] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

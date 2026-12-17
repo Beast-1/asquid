@@ -1,19 +1,26 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ArrowLeftRight,
+  BarChart3,
+  Briefcase,
+  Building2,
   CalendarPlus,
   CheckCircle2,
   ClipboardCheck,
+  Clock,
+  IndianRupee,
   MessageSquarePlus,
   PhoneCall,
   Search,
   ShieldCheck,
+  TrendingUp,
 } from 'lucide-react';
 import { useEcosystem } from '../../context/EcosystemContext';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { formatINR, formatListingRateLine } from '../../lib/api';
 import {
   apiAddLeadNote,
+  apiAdminUpdateUser,
   apiAssignLead,
   apiAssignVerification,
   apiScheduleVisit,
@@ -29,12 +36,18 @@ import {
   type CrmEnquiryLead,
   type CrmLeadStage,
   type EcosystemUser,
+  type ListingWorkflowType,
   type ManagedProperty,
   type SupportTicket,
 } from '../../types/ecosystem';
 import {
   approvalTone,
+  ChangePasswordCard,
+  DashboardEmptyState,
+  HorizontalDistributionBars,
   KpiTile,
+  PERMISSION_MATRIX_ROWS,
+  PropertyThumb,
   SectionHeader,
   stageTone,
   StatusChip,
@@ -74,7 +87,7 @@ export function OperationsViews({
   activeTab: string;
   onSelectTab?: (tabId: string) => void;
 }) {
-  const { actor, availableUsers, workspace, refreshWorkspace } = useEcosystem();
+  const { actor: maybeActor, availableUsers, workspace, refreshWorkspace } = useEcosystem();
   const { refreshMarketplace } = useMarketplace();
 
   const ops = workspace?.opsData;
@@ -85,19 +98,17 @@ export function OperationsViews({
   const auditLogs = ops?.auditLogs ?? [];
   const customers = ops?.customers ?? [];
   const owners = ops?.owners ?? [];
+  const allUsers = ops?.allUsers ?? [];
   const reports = ops?.reports ?? [];
   const tickets = workspace?.supportTickets ?? [];
 
-  // Two-person team (always resolved cleanly from workspace or demo users)
   const twoPersonTeam = useMemo(() => {
     const pool = (ops?.agents?.length ? ops.agents : availableUsers).filter(
       (u) => u.role === 'admin' || u.role === 'ops_manager'
     );
-    const partnerA = pool.find((u) => u.role === 'admin') ?? availableUsers.find((u) => u.role === 'admin')!;
-    const partnerB =
-      pool.find((u) => u.role === 'ops_manager') ??
-      availableUsers.find((u) => u.role === 'ops_manager')!;
-    return { partnerA, partnerB, list: [partnerA, partnerB].filter(Boolean) };
+    const partnerA = pool.find((u) => u.role === 'admin');
+    const partnerB = pool.find((u) => u.role === 'ops_manager');
+    return { partnerA, partnerB, list: [partnerA, partnerB].filter((u): u is NonNullable<typeof u> => Boolean(u)) };
   }, [ops?.agents, availableUsers]);
 
   // Interactive UI states
@@ -117,13 +128,18 @@ export function OperationsViews({
   const [crmViewMode, setCrmViewMode] = useState<'pipeline' | 'visits'>(
     activeTab === 'appointments' ? 'visits' : 'pipeline'
   );
-  const [crmOwnerFilter, setCrmOwnerFilter] = useState<'all' | 'mine' | 'partner_a' | 'partner_b'>('all');
+  const [visitStatusFilter, setVisitStatusFilter] = useState<
+    'all' | 'pending_owner' | 'confirmed' | 'rescheduled'
+  >('all');
+  const [crmOwnerFilter, setCrmOwnerFilter] = useState<
+    'all' | 'mine' | 'partner_a' | 'partner_b'
+  >('all');
   const [crmStageFilter, setCrmStageFilter] = useState<'open' | 'all' | 'closed'>('open');
   const [crmQuery, setCrmQuery] = useState('');
 
-  const [invFilter, setInvFilter] = useState<
-    'attention' | 'all' | 'rental' | 'pg' | 'sale'
-  >(activeTab === 'all_properties' ? 'all' : 'attention');
+  const [invFilter, setInvFilter] = useState<'attention' | 'all' | 'rental' | 'pg' | 'sale'>(
+    activeTab === 'all_properties' ? 'all' : 'attention'
+  );
   const [invQuery, setInvQuery] = useState('');
 
   const [dirSubTab, setDirSubTab] = useState<'tickets' | 'reports' | 'customers' | 'owners'>(
@@ -137,14 +153,44 @@ export function OperationsViews({
   );
   const [dirQuery, setDirQuery] = useState('');
 
-  const [govSubTab, setGovSubTab] = useState<'division' | 'audit' | 'clusters'>(
+  const [govSubTab, setGovSubTab] = useState<'division' | 'security' | 'audit' | 'clusters'>(
     activeTab === 'activity_log'
       ? 'audit'
+      : activeTab === 'settings'
+      ? 'security'
       : activeTab === 'locations' || activeTab === 'categories'
       ? 'clusters'
       : 'division'
   );
   const [auditQuery, setAuditQuery] = useState('');
+  const [govResetDrafts, setGovResetDrafts] = useState<Record<string, string>>({});
+  const [govFeedback, setGovFeedback] = useState('');
+
+  // Keep sub-views synchronized when sidebar tab changes
+  useEffect(() => {
+    if (activeTab === 'appointments') setCrmViewMode('visits');
+    else if (activeTab === 'leads_enquiries' || activeTab === 'lead_assignment' || activeTab === 'follow_ups' || activeTab === 'deals_closures') {
+      setCrmViewMode('pipeline');
+    }
+
+    if (activeTab === 'all_properties') setInvFilter('all');
+    else if (activeTab === 'rental_properties') setInvFilter('rental');
+    else if (activeTab === 'pg_coliving') setInvFilter('pg');
+    else if (activeTab === 'properties_sale') setInvFilter('sale');
+    else if (activeTab === 'property_verification' || activeTab === 'pending_approvals') {
+      setInvFilter('attention');
+    }
+
+    if (activeTab === 'reports') setDirSubTab('reports');
+    else if (activeTab === 'customers') setDirSubTab('customers');
+    else if (activeTab === 'property_owners') setDirSubTab('owners');
+    else if (activeTab === 'support_tickets') setDirSubTab('tickets');
+
+    if (activeTab === 'activity_log') setGovSubTab('audit');
+    else if (activeTab === 'settings') setGovSubTab('security');
+    else if (activeTab === 'locations' || activeTab === 'categories') setGovSubTab('clusters');
+    else if (activeTab === 'staff_permissions') setGovSubTab('division');
+  }, [activeTab]);
 
   const selectedLead: CrmEnquiryLead | null =
     leads.find((l) => l.id === selectedLeadId) ?? leads[0] ?? null;
@@ -205,6 +251,9 @@ export function OperationsViews({
       pBSharePct: Math.round((pBTotal / combined) * 100),
     };
   }, [twoPersonTeam, properties, leads, appointments, tickets]);
+
+  if (!maybeActor) return null;
+  const actor = maybeActor;
 
   // Action Handlers
   async function handleAssignLead(leadId: string, agentId: string) {
@@ -299,11 +348,39 @@ export function OperationsViews({
     }
   }
 
-  async function handleTicketStatus(ticketId: string, status: SupportTicket['status']) {
+  async function handleTicketUpdate(
+    ticketId: string,
+    payload: { status?: SupportTicket['status']; assignedToId?: string }
+  ) {
     setBusyId(ticketId);
     try {
-      await apiUpdateSupportTicket(ticketId, { status });
+      await apiUpdateSupportTicket(ticketId, payload);
       await refreshWorkspace();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleGovernUser(
+    userId: string,
+    payload: {
+      active?: boolean;
+      kycStatus?: 'verified' | 'pending' | 'rejected';
+      newPassword?: string;
+    },
+    clearPasswordDraft = false
+  ) {
+    setBusyId(userId);
+    setGovFeedback('');
+    try {
+      const updated = await apiAdminUpdateUser(userId, payload);
+      if (clearPasswordDraft) {
+        setGovResetDrafts((prev) => ({ ...prev, [userId]: '' }));
+      }
+      setGovFeedback(`Updated governance settings for ${updated.name}.`);
+      await refreshWorkspace();
+    } catch (err) {
+      setGovFeedback(err instanceof Error ? err.message : 'Governance update failed');
     } finally {
       setBusyId(null);
     }
@@ -314,7 +391,232 @@ export function OperationsViews({
   };
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // 1. TWO-PERSON TASK SPLIT & HANDOFF BOARD
+  // 1. ANALYTICS & FUNNEL
+  // ─────────────────────────────────────────────────────────────────────────────
+  if (activeTab === 'analytics') {
+    const totalLeads = Math.max(1, leads.length);
+    const closedWon = leads.filter((l) => l.stage === 'closed_won').length;
+    const conversionPct = Math.round((closedWon / totalLeads) * 100);
+    const confirmedVisits = appointments.filter((a) => a.status === 'confirmed').length;
+    const visitConfirmPct =
+      appointments.length > 0 ? Math.round((confirmedVisits / appointments.length) * 100) : 0;
+    const realizedCommission = deals
+      .filter((d) => d.outcome === 'closed_won')
+      .reduce((acc, d) => acc + d.commissionAmount, 0);
+    const pipelineCommission = deals
+      .filter((d) => d.outcome === 'negotiating')
+      .reduce((acc, d) => acc + d.commissionAmount, 0);
+
+    const stageRows = CRM_STAGES.map((st) => {
+      const count = leads.filter((l) => l.stage === st).length;
+      const pct = Math.round((count / totalLeads) * 100);
+      return {
+        id: st,
+        label: STAGE_LABELS[st],
+        value: count,
+        secondary: `${pct}%`,
+        colorClass:
+          st === 'closed_won'
+            ? 'bg-[#16A34A]'
+            : st === 'closed_lost'
+            ? 'bg-[#DC2626]'
+            : st === 'visit_scheduled' || st === 'negotiation'
+            ? 'bg-[#1155CC]'
+            : 'bg-[#0B1A30]',
+        onClick: () => navigate('leads_enquiries'),
+      };
+    });
+
+    const clusterRows = SIKKIM_CLUSTERS.map((cluster) => {
+      const count = properties.filter((p) => p.clusterId === cluster.id).length;
+      const activeCount = properties.filter(
+        (p) => p.clusterId === cluster.id && p.approvalStatus === 'approved' && p.status === 'Active'
+      ).length;
+      return {
+        id: cluster.id,
+        label: cluster.name,
+        value: count,
+        secondary: `${activeCount} live`,
+        colorClass: 'bg-[#0088FF]',
+        onClick: () => navigate('all_properties'),
+      };
+    });
+
+    const verticals: Array<{ id: ListingWorkflowType; label: string }> = [
+      { id: 'stay', label: 'Stays & Homestays' },
+      { id: 'rental', label: 'Monthly Rentals' },
+      { id: 'pg', label: 'PG & Co-living' },
+      { id: 'sale', label: 'Plots & Land Sales' },
+    ];
+
+    const approvalStates: Array<{
+      id: ManagedProperty['approvalStatus'];
+      label: string;
+      colorClass: string;
+    }> = [
+      { id: 'approved', label: 'Approved & Live', colorClass: 'bg-[#16A34A]' },
+      { id: 'pending_verification', label: 'Pending Verification', colorClass: 'bg-[#D97706]' },
+      { id: 'pending_admin_approval', label: 'Pending Admin Publish', colorClass: 'bg-[#1155CC]' },
+      { id: 'changes_requested', label: 'Changes Requested', colorClass: 'bg-[#B45309]' },
+      { id: 'rented_or_sold', label: 'Rented / Sold', colorClass: 'bg-[#0B1A30]' },
+      { id: 'rejected', label: 'Rejected / Suspended', colorClass: 'bg-[#DC2626]' },
+    ];
+
+    const approvalRows = approvalStates.map((s) => ({
+      id: s.id,
+      label: s.label,
+      value:
+        s.id === 'rejected'
+          ? properties.filter((p) => p.approvalStatus === 'rejected' || p.approvalStatus === 'suspended').length
+          : properties.filter((p) => p.approvalStatus === s.id).length,
+      colorClass: s.colorClass,
+      onClick: () => navigate('property_verification'),
+    }));
+
+    return (
+      <div className="space-y-6">
+        <SectionHeader
+          eyebrow="Operations Intelligence"
+          title="Analytics & Pipeline Funnel"
+          subtitle="Live conversion, regional inventory coverage, and vertical revenue breakdown computed from active workspace records."
+        />
+
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <KpiTile
+            label="Realized commission"
+            value={formatINR(realizedCommission)}
+            hint={`${deals.filter((d) => d.outcome === 'closed_won').length} closed-won deals`}
+            accent="green"
+            icon={<IndianRupee className="w-4 h-4" />}
+          />
+          <KpiTile
+            label="Pipeline commission"
+            value={formatINR(pipelineCommission)}
+            hint="Active late-stage deals"
+            accent="blue"
+            icon={<TrendingUp className="w-4 h-4" />}
+          />
+          <KpiTile
+            label="Lead conversion rate"
+            value={`${conversionPct}%`}
+            hint={`${closedWon} of ${leads.length} total enquiries`}
+            icon={<BarChart3 className="w-4 h-4" />}
+          />
+          <KpiTile
+            label="Visit confirmation rate"
+            value={`${visitConfirmPct}%`}
+            hint={`${confirmedVisits} of ${appointments.length} scheduled visits`}
+            icon={<CheckCircle2 className="w-4 h-4" />}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+          <div className="bg-white border border-[#E4E6E1] rounded-xl p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-base font-semibold text-[#0B1A30]">
+                  CRM Pipeline Funnel
+                </h2>
+                <p className="text-xs text-[#5A687A]">
+                  Enquiry distribution across sales stages
+                </p>
+              </div>
+              <span className="font-mono text-xs tabular-nums text-[#5A687A]">
+                {leads.length} leads
+              </span>
+            </div>
+            <HorizontalDistributionBars rows={stageRows} />
+          </div>
+
+          <div className="bg-white border border-[#E4E6E1] rounded-xl p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-base font-semibold text-[#0B1A30]">
+                  Regional Cluster Inventory
+                </h2>
+                <p className="text-xs text-[#5A687A]">
+                  Listings across Sikkim &amp; Darjeeling hubs
+                </p>
+              </div>
+              <span className="font-mono text-xs tabular-nums text-[#5A687A]">
+                {properties.length} properties
+              </span>
+            </div>
+            <HorizontalDistributionBars rows={clusterRows} />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          <div className="xl:col-span-7 bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#E4E6E1] flex items-center justify-between">
+              <h2 className="font-display text-base font-semibold text-[#0B1A30]">
+                Vertical Performance Summary
+              </h2>
+              <button
+                type="button"
+                onClick={() => navigate('revenue')}
+                className="text-xs font-semibold text-[#1155CC] hover:underline cursor-pointer"
+              >
+                Open settlements
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] font-medium text-[#5A687A]">
+                    <th className="py-3 px-4">Vertical</th>
+                    <th className="py-3 px-4 text-right">Listings</th>
+                    <th className="py-3 px-4 text-right">Leads</th>
+                    <th className="py-3 px-4 text-right">Deal Volume</th>
+                    <th className="py-3 px-4 text-right">Commission</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E4E6E1]">
+                  {verticals.map((v) => {
+                    const propCount = properties.filter((p) => p.listingType === v.id).length;
+                    const leadCount = leads.filter((l) => l.listingType === v.id).length;
+                    const vDeals = deals.filter((d) => d.listingType === v.id);
+                    const dealVol = vDeals.reduce((sum, d) => sum + d.dealValue, 0);
+                    const commVol = vDeals.reduce((sum, d) => sum + d.commissionAmount, 0);
+                    return (
+                      <tr key={v.id} className="hover:bg-[#FAFAF7]">
+                        <td className="py-3 px-4 font-semibold text-[#0B1A30]">{v.label}</td>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-[#334155]">
+                          {propCount}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-[#334155]">
+                          {leadCount}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums text-[#0B1A30]">
+                          {formatINR(dealVol)}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[#15803D]">
+                          {formatINR(commVol)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="xl:col-span-5 bg-white border border-[#E4E6E1] rounded-xl p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-base font-semibold text-[#0B1A30]">
+                Verification Health
+              </h2>
+              <span className="text-xs text-[#5A687A]">By approval status</span>
+            </div>
+            <HorizontalDistributionBars rows={approvalRows} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // 2. TWO-PERSON TASK SPLIT & HANDOFF BOARD
   // ─────────────────────────────────────────────────────────────────────────────
   if (activeTab === 'task_split') {
     const pA = twoPersonTeam.partnerA;
@@ -387,25 +689,30 @@ export function OperationsViews({
         <SectionHeader
           eyebrow="Two-Person Workload Division"
           title="Task Split & Handoff Board"
-          subtitle="Clear ownership between both co-leads across supply verification, inbound client CRM, site visits, and settlements—with instant 1-click handoff whenever someone is in the field."
+          subtitle="Clear ownership between both co-leads across supply verification, inbound client CRM, site visits, and settlements—with instant 1-click handoff."
         />
 
-        {/* Balance Strip + Filters */}
-        <div className="bg-white border border-[#E4E6E1] rounded-lg p-4 sm:p-5 space-y-4">
+        <div className="bg-white border border-[#E4E6E1] rounded-xl p-4 sm:p-5 space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
                   { id: 'all', label: `All Tasks (${pAItems.length + pBItems.length})` },
-                  { id: 'partner_a', label: `${pA?.name.split(' ')[0]} · Supply (${pAItems.length})` },
-                  { id: 'partner_b', label: `${pB?.name.split(' ')[0]} · Client CRM (${pBItems.length})` },
+                  {
+                    id: 'partner_a',
+                    label: `${pA?.name.split(' ')[0]} · Supply (${pAItems.length})`,
+                  },
+                  {
+                    id: 'partner_b',
+                    label: `${pB?.name.split(' ')[0]} · Client CRM (${pBItems.length})`,
+                  },
                 ] as const
               ).map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => setSplitLaneFilter(tab.id)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
                     splitLaneFilter === tab.id
                       ? 'bg-[#0B1A30] text-white border-[#0B1A30]'
                       : 'bg-[#FAFAF7] text-[#334155] border-[#E4E6E1] hover:border-[#1155CC]'
@@ -423,14 +730,13 @@ export function OperationsViews({
                 value={splitSearch}
                 onChange={(e) => setSplitSearch(e.target.value)}
                 placeholder="Filter property, lead code, town..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-md focus:outline-none focus:border-[#1155CC]"
+                className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-lg focus:outline-none focus:border-[#1155CC]"
               />
             </div>
           </div>
 
-          {/* Workload Split Ratio */}
           <div className="pt-3 border-t border-[#E4E6E1] space-y-1.5">
-            <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#5A687A]">
+            <div className="flex items-center justify-between text-xs font-mono tabular-nums text-[#5A687A]">
               <span>
                 {pA?.name}: {workload.pATotal} active ({workload.pASharePct}%)
               </span>
@@ -451,10 +757,9 @@ export function OperationsViews({
           </div>
         </div>
 
-        {/* Two-Column Partner Queues */}
         <div className={`grid grid-cols-1 ${showA && showB ? 'xl:grid-cols-2' : ''} gap-5 items-start`}>
           {showA && pA && (
-            <section className="bg-white border border-[#E4E6E1] rounded-lg overflow-hidden">
+            <section className="bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
               <div className="px-4 py-3.5 border-b border-[#E4E6E1] bg-[#FAFAF7] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="w-7 h-7 rounded-md bg-[#0B1A30] text-white font-mono text-[11px] font-semibold flex items-center justify-center shrink-0">
@@ -489,7 +794,7 @@ export function OperationsViews({
                             </span>
                             <StatusChip label={item.statusLabel} tone={item.tone} />
                           </div>
-                          <div className="text-sm font-semibold text-[#0B1A30] mt-0.5">
+                          <div className="text-sm font-semibold text-[#0B1A30] mt-1">
                             {item.title}
                           </div>
                           <div className="text-xs text-[#5A687A] mt-0.5">{item.meta}</div>
@@ -567,7 +872,7 @@ export function OperationsViews({
           )}
 
           {showB && pB && (
-            <section className="bg-white border border-[#E4E6E1] rounded-lg overflow-hidden">
+            <section className="bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
               <div className="px-4 py-3.5 border-b border-[#E4E6E1] bg-[#FAFAF7] flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span className="w-7 h-7 rounded-md bg-[#1155CC] text-white font-mono text-[11px] font-semibold flex items-center justify-center shrink-0">
@@ -602,7 +907,7 @@ export function OperationsViews({
                             </span>
                             <StatusChip label={item.statusLabel} tone={item.tone} />
                           </div>
-                          <div className="text-sm font-semibold text-[#0B1A30] mt-0.5">
+                          <div className="text-sm font-semibold text-[#0B1A30] mt-1">
                             {item.title}
                           </div>
                           <div className="text-xs text-[#5A687A] mt-0.5">{item.meta}</div>
@@ -675,7 +980,7 @@ export function OperationsViews({
                             <button
                               type="button"
                               disabled={busyId === item.id}
-                              onClick={() => handleTicketStatus(item.id, 'resolved')}
+                              onClick={() => handleTicketUpdate(item.id, { status: 'resolved' })}
                               className="px-2.5 py-1 text-[11px] font-semibold text-[#15803D] border border-[#16A34A]/40 hover:bg-[#16A34A]/5 rounded-md cursor-pointer"
                             >
                               Mark Resolved
@@ -702,7 +1007,7 @@ export function OperationsViews({
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // 2. INVENTORY & VERIFICATION DESK
+  // 3. INVENTORY & VERIFICATION DESK
   // ─────────────────────────────────────────────────────────────────────────────
   if (
     activeTab === 'property_verification' ||
@@ -743,34 +1048,44 @@ export function OperationsViews({
       <div className="space-y-5">
         <SectionHeader
           eyebrow="Supply, KYC & Listings"
-          title="Inventory & Verification Desk"
-          subtitle="Verify owner identity, deeds, and road access before publishing listings live—and manage availability across rentals, PGs, stays, and plots."
+          title={
+            invFilter === 'attention'
+              ? 'Verification & Approval Queue'
+              : 'Property Inventory Directory'
+          }
+          subtitle="Verify owner identity, deeds, and road access before publishing listings live—and inspect inventory across rentals, PGs, stays, and plots."
         />
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <KpiTile
-            label="Live Marketplace"
-            value={properties.filter((p) => p.approvalStatus === 'approved' && p.status === 'Active').length}
+            label="Live marketplace"
+            value={
+              properties.filter((p) => p.approvalStatus === 'approved' && p.status === 'Active')
+                .length
+            }
             accent="green"
+            icon={<Building2 className="w-4 h-4" />}
           />
           <KpiTile
-            label="Awaiting Verification"
+            label="Awaiting verification"
             value={properties.filter((p) => p.approvalStatus === 'pending_verification').length}
             accent="amber"
+            icon={<Clock className="w-4 h-4" />}
           />
           <KpiTile
-            label="Ready to Publish"
+            label="Ready to publish"
             value={properties.filter((p) => p.approvalStatus === 'pending_admin_approval').length}
             accent="blue"
+            icon={<ClipboardCheck className="w-4 h-4" />}
           />
           <KpiTile
-            label="Owner Status Requests"
+            label="Owner status requests"
             value={properties.filter((p) => Boolean(p.pendingStatusRequest)).length}
           />
         </div>
 
         {/* Sub-filters & Search */}
-        <div className="bg-white border border-[#E4E6E1] rounded-lg p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="bg-white border border-[#E4E6E1] rounded-xl p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
             {(
               [
@@ -785,7 +1100,7 @@ export function OperationsViews({
                 key={tab.id}
                 type="button"
                 onClick={() => setInvFilter(tab.id)}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
                   invFilter === tab.id
                     ? 'bg-[#0B1A30] text-white border-[#0B1A30]'
                     : 'bg-[#FAFAF7] text-[#334155] border-[#E4E6E1] hover:border-[#1155CC]'
@@ -803,18 +1118,17 @@ export function OperationsViews({
               value={invQuery}
               onChange={(e) => setInvQuery(e.target.value)}
               placeholder="Search title, locality, owner..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-md focus:outline-none focus:border-[#1155CC]"
+              className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-lg focus:outline-none focus:border-[#1155CC]"
             />
           </div>
         </div>
 
-        {/* Verification Action Cards (when in Attention filter or when pending items exist) */}
         {invFilter === 'attention' ? (
-          <div className="bg-white border border-[#E4E6E1] rounded-lg divide-y divide-[#E4E6E1]">
+          <div className="bg-white border border-[#E4E6E1] rounded-xl divide-y divide-[#E4E6E1]">
             {filteredProps.length === 0 ? (
               <div className="p-10 text-center space-y-2">
                 <CheckCircle2 className="w-6 h-6 text-[#16A34A] mx-auto" />
-                <div className="text-sm font-medium text-[#0B1A30]">All submissions verified</div>
+                <div className="text-sm font-semibold text-[#0B1A30]">All submissions verified</div>
                 <p className="text-xs text-[#5A687A]">
                   Switch to All Inventory to review live listings, PG bed counts, or land deeds.
                 </p>
@@ -825,65 +1139,79 @@ export function OperationsViews({
                 return (
                   <div key={prop.id} className="p-5 space-y-4">
                     <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
-                      <div className="space-y-1.5 min-w-0">
-                        <div className="flex flex-wrap items-center gap-3">
-                          <span className="font-mono text-[11px] text-[#5A687A]">{prop.id}</span>
-                          <StatusChip
-                            label={prop.approvalStatus.replace(/_/g, ' ')}
-                            tone={approvalTone(prop.approvalStatus)}
-                          />
-                          {prop.pendingStatusRequest && (
+                      <div className="flex items-start gap-3.5 min-w-0">
+                        <PropertyThumb
+                          src={prop.imageUrl}
+                          alt={prop.title}
+                          className="w-16 h-14 rounded-lg hidden sm:block"
+                        />
+                        <div className="space-y-1.5 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2.5">
+                            <span className="font-mono text-[11px] text-[#5A687A]">{prop.id}</span>
                             <StatusChip
-                              label={`Owner Request: ${prop.pendingStatusRequest}`}
-                              tone="blue"
+                              label={prop.approvalStatus.replace(/_/g, ' ')}
+                              tone={approvalTone(prop.approvalStatus)}
                             />
+                            {prop.pendingStatusRequest && (
+                              <StatusChip
+                                label={`Owner Request: ${prop.pendingStatusRequest}`}
+                                tone="blue"
+                              />
+                            )}
+                          </div>
+                          <h3 className="font-display text-base font-semibold text-[#0B1A30]">
+                            {prop.title}
+                          </h3>
+                          <p className="text-xs text-[#5A687A]">
+                            Owner: <strong className="text-[#0B1A30]">{prop.host.name}</strong> ·{' '}
+                            {prop.locality} ·{' '}
+                            <span className="font-mono tabular-nums text-[#0B1A30]">
+                              {formatListingRateLine(prop.rate, prop.cadence)}
+                            </span>
+                          </p>
+                          <p className="text-xs text-[#334155]">
+                            Doc Ref:{' '}
+                            <span className="font-mono text-[#0B1A30]">
+                              {prop.verification.docReference}
+                            </span>{' '}
+                            — {prop.verification.verificationNotes}
+                          </p>
+                          {prop.pendingEditSummary && (
+                            <p className="text-xs text-[#B45309]">
+                              Pending Owner Edit: {prop.pendingEditSummary}
+                            </p>
                           )}
                         </div>
-                        <h3 className="font-display text-lg font-semibold text-[#0B1A30]">
-                          {prop.title}
-                        </h3>
-                        <p className="text-xs text-[#5A687A]">
-                          Owner: <strong className="text-[#0B1A30]">{prop.host.name}</strong> ·{' '}
-                          {prop.locality} ·{' '}
-                          <span className="font-mono tabular-nums text-[#0B1A30]">
-                            {formatListingRateLine(prop.rate, prop.cadence)}
-                          </span>
-                        </p>
-                        <p className="text-xs text-[#334155]">
-                          Doc Ref:{' '}
-                          <span className="font-mono text-[#0B1A30]">
-                            {prop.verification.docReference}
-                          </span>{' '}
-                          — {prop.verification.verificationNotes}
-                        </p>
-                        {prop.pendingEditSummary && (
-                          <p className="text-xs text-[#B45309]">
-                            Pending Owner Edit: {prop.pendingEditSummary}
-                          </p>
-                        )}
                       </div>
 
-                      {/* Reviewer Checklist + 2-Person Assignment */}
                       <div className="flex flex-col sm:flex-row lg:flex-col items-start lg:items-end gap-2.5 shrink-0">
-                        <div className="flex flex-wrap items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-2">
                           <StatusChip
                             label={`KYC ${prop.verification.ownerKycStatus}`}
-                            tone={prop.verification.ownerKycStatus === 'verified' ? 'green' : 'amber'}
+                            tone={
+                              prop.verification.ownerKycStatus === 'verified' ? 'green' : 'amber'
+                            }
                           />
                           <StatusChip
-                            label={prop.verification.addressVerified ? 'Address Verified' : 'Address Pending'}
+                            label={
+                              prop.verification.addressVerified
+                                ? 'Address Verified'
+                                : 'Address Pending'
+                            }
                             tone={prop.verification.addressVerified ? 'green' : 'amber'}
                           />
                           <StatusChip
                             label={`Deed ${prop.verification.ownershipDocStatus}`}
-                            tone={prop.verification.ownershipDocStatus === 'verified' ? 'green' : 'amber'}
+                            tone={
+                              prop.verification.ownershipDocStatus === 'verified'
+                                ? 'green'
+                                : 'amber'
+                            }
                           />
                         </div>
 
                         <div className="flex items-center gap-2 text-xs">
-                          <span className="font-mono text-[10px] uppercase tracking-wider text-[#5A687A]">
-                            Owner:
-                          </span>
+                          <span className="text-[#5A687A]">Reviewer:</span>
                           <select
                             aria-label={`Assign reviewer for ${prop.title}`}
                             value={assignedId}
@@ -909,7 +1237,7 @@ export function OperationsViews({
                           setRejectionInputs((prev) => ({ ...prev, [prop.id]: e.target.value }))
                         }
                         placeholder="Field inspection note or change request reason..."
-                        className="flex-1 px-3 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-md focus:outline-none focus:border-[#1155CC]"
+                        className="flex-1 px-3 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-lg focus:outline-none focus:border-[#1155CC]"
                       />
 
                       <div className="flex flex-wrap gap-2">
@@ -917,7 +1245,7 @@ export function OperationsViews({
                           type="button"
                           disabled={busyId === prop.id}
                           onClick={() => handleVerificationDecision(prop, 'approve_verification')}
-                          className="px-3 py-1.5 text-xs font-semibold text-white bg-[#16A34A] hover:bg-[#15803D] rounded-md cursor-pointer"
+                          className="px-3 py-1.5 text-xs font-semibold text-white bg-[#16A34A] hover:bg-[#15803D] rounded-lg cursor-pointer"
                         >
                           Verify Docs &amp; KYC
                         </button>
@@ -927,7 +1255,7 @@ export function OperationsViews({
                             type="button"
                             disabled={busyId === prop.id}
                             onClick={() => handleVerificationDecision(prop, 'admin_publish')}
-                            className="px-3 py-1.5 text-xs font-semibold text-white bg-[#0B1A30] hover:bg-[#1155CC] rounded-md cursor-pointer"
+                            className="px-3 py-1.5 text-xs font-semibold text-white bg-[#0B1A30] hover:bg-[#1155CC] rounded-lg cursor-pointer"
                           >
                             Approve &amp; Publish
                           </button>
@@ -937,8 +1265,10 @@ export function OperationsViews({
                           <button
                             type="button"
                             disabled={busyId === prop.id}
-                            onClick={() => handleVerificationDecision(prop, 'approve_status_request')}
-                            className="px-3 py-1.5 text-xs font-semibold text-white bg-[#1155CC] rounded-md cursor-pointer"
+                            onClick={() =>
+                              handleVerificationDecision(prop, 'approve_status_request')
+                            }
+                            className="px-3 py-1.5 text-xs font-semibold text-white bg-[#1155CC] rounded-lg cursor-pointer"
                           >
                             Approve Request
                           </button>
@@ -948,7 +1278,7 @@ export function OperationsViews({
                           type="button"
                           disabled={busyId === prop.id}
                           onClick={() => handleVerificationDecision(prop, 'request_changes')}
-                          className="px-3 py-1.5 text-xs font-medium text-[#B45309] border border-[#D97706]/40 hover:bg-[#D97706]/5 rounded-md cursor-pointer"
+                          className="px-3 py-1.5 text-xs font-medium text-[#B45309] border border-[#D97706]/40 hover:bg-[#D97706]/5 rounded-lg cursor-pointer"
                         >
                           Request Changes
                         </button>
@@ -957,7 +1287,7 @@ export function OperationsViews({
                           type="button"
                           disabled={busyId === prop.id}
                           onClick={() => handleVerificationDecision(prop, 'reject')}
-                          className="px-3 py-1.5 text-xs font-medium text-[#B91C1C] border border-[#DC2626]/40 hover:bg-[#DC2626]/5 rounded-md cursor-pointer"
+                          className="px-3 py-1.5 text-xs font-medium text-[#B91C1C] border border-[#DC2626]/40 hover:bg-[#DC2626]/5 rounded-lg cursor-pointer"
                         >
                           Reject
                         </button>
@@ -969,7 +1299,7 @@ export function OperationsViews({
             )}
           </div>
         ) : (
-          <div className="bg-white border border-[#E4E6E1] rounded-lg overflow-hidden">
+          <div className="bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
             {filteredProps.length === 0 ? (
               <div className="p-8 text-center text-xs text-[#5A687A]">
                 No listings match this filter.
@@ -978,22 +1308,27 @@ export function OperationsViews({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] font-mono text-[10.5px] uppercase tracking-wider text-[#5A687A]">
-                      <th className="py-2.5 px-4">Property</th>
-                      <th className="py-2.5 px-4">Type</th>
-                      <th className="py-2.5 px-4">Owner</th>
-                      <th className="py-2.5 px-4 text-right">Rate</th>
-                      <th className="py-2.5 px-4">Status</th>
-                      <th className="py-2.5 px-4">Unit Detail</th>
-                      <th className="py-2.5 px-4">Reviewer</th>
+                    <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] text-xs font-medium text-[#5A687A]">
+                      <th className="py-3 px-4">Property</th>
+                      <th className="py-3 px-4">Type</th>
+                      <th className="py-3 px-4">Owner</th>
+                      <th className="py-3 px-4 text-right">Rate</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 px-4">Unit Detail</th>
+                      <th className="py-3 px-4">Reviewer</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E4E6E1] text-xs">
                     {filteredProps.map((p) => (
                       <tr key={p.id} className="hover:bg-[#FAFAF7]">
                         <td className="py-3 px-4">
-                          <div className="font-semibold text-[#0B1A30] text-sm">{p.title}</div>
-                          <div className="text-[#5A687A]">{p.locality}</div>
+                          <div className="flex items-center gap-3">
+                            <PropertyThumb src={p.imageUrl} alt={p.title} />
+                            <div>
+                              <div className="font-semibold text-[#0B1A30] text-sm">{p.title}</div>
+                              <div className="text-[#5A687A]">{p.locality}</div>
+                            </div>
+                          </div>
                         </td>
                         <td className="py-3 px-4 font-mono uppercase text-[#5A687A]">
                           {p.listingType}
@@ -1018,7 +1353,9 @@ export function OperationsViews({
                             : p.status}
                         </td>
                         <td className="py-3 px-4 font-mono text-[#334155]">
-                          {p.verification.assignedToName || p.verification.reviewedByAgentName || 'Gaurav Timsina'}
+                          {p.verification.assignedToName ||
+                            p.verification.reviewedByAgentName ||
+                            'Gaurav Timsina'}
                         </td>
                       </tr>
                     ))}
@@ -1033,7 +1370,7 @@ export function OperationsViews({
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // 3. UNIFIED CRM PIPELINE & SITE VISITS
+  // 4. UNIFIED CRM PIPELINE & SITE VISITS
   // ─────────────────────────────────────────────────────────────────────────────
   if (
     activeTab === 'leads_enquiries' ||
@@ -1057,7 +1394,17 @@ export function OperationsViews({
       if (crmOwnerFilter === 'partner_a' && l.assignedAgentId !== pA?.id) return false;
       if (crmOwnerFilter === 'partner_b' && l.assignedAgentId !== pB?.id) return false;
       if (q) {
-        const hay = `${l.enquiryCode} ${l.propertyTitle} ${l.locality} ${l.customerName || ''} ${l.ownerName || ''}`.toLowerCase();
+        const hay =
+          `${l.enquiryCode} ${l.propertyTitle} ${l.locality} ${l.customerName || ''} ${l.ownerName || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    const filteredVisits = appointments.filter((apt) => {
+      if (visitStatusFilter !== 'all' && apt.status !== visitStatusFilter) return false;
+      if (q) {
+        const hay = `${apt.enquiryCode} ${apt.customerName || ''} ${apt.propertyTitle} ${apt.locality}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -1070,14 +1417,14 @@ export function OperationsViews({
       <div className="space-y-5">
         <SectionHeader
           eyebrow="Client Advisory & Scheduling"
-          title="CRM Pipeline & Site Visits"
-          subtitle="Track inbound enquiries, customer & owner private contacts, stage progression, escorted visits, and partner handoffs."
+          title={crmViewMode === 'visits' ? 'Site Visits Schedule' : 'CRM Pipeline & Enquiries'}
+          subtitle="Track inbound enquiries, private client & owner contacts, stage progression, escorted visits, and partner handoffs."
           action={
             <div className="inline-flex items-center bg-white border border-[#E4E6E1] rounded-lg p-0.5">
               <button
                 type="button"
                 onClick={() => setCrmViewMode('pipeline')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer transition-colors ${
                   crmViewMode === 'pipeline'
                     ? 'bg-[#0B1A30] text-white'
                     : 'text-[#5A687A] hover:text-[#0B1A30]'
@@ -1088,74 +1435,114 @@ export function OperationsViews({
               <button
                 type="button"
                 onClick={() => setCrmViewMode('visits')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer transition-colors ${
                   crmViewMode === 'visits'
                     ? 'bg-[#0B1A30] text-white'
                     : 'text-[#5A687A] hover:text-[#0B1A30]'
                 }`}
               >
-                Visit Schedule ({appointments.length})
+                Site Visits ({appointments.length})
               </button>
             </div>
           }
         />
 
         {crmViewMode === 'visits' ? (
-          <div className="bg-white border border-[#E4E6E1] rounded-lg overflow-hidden">
-            {appointments.length === 0 ? (
-              <div className="p-8 text-center text-xs text-[#5A687A]">
-                No property visits scheduled yet. Select a lead in the CRM pipeline to propose a visit slot.
+          <div className="space-y-4">
+            <div className="bg-white border border-[#E4E6E1] rounded-xl p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: `All Visits (${appointments.length})` },
+                    { id: 'pending_owner', label: 'Pending Owner' },
+                    { id: 'confirmed', label: 'Confirmed' },
+                    { id: 'rescheduled', label: 'Rescheduled' },
+                  ] as const
+                ).map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setVisitStatusFilter(s.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
+                      visitStatusFilter === s.id
+                        ? 'bg-[#0B1A30] text-white border-[#0B1A30]'
+                        : 'bg-[#FAFAF7] text-[#334155] border-[#E4E6E1]'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
               </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-sm">
-                  <thead>
-                    <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] font-mono text-[10.5px] uppercase tracking-wider text-[#5A687A]">
-                      <th className="py-2.5 px-4">Enquiry</th>
-                      <th className="py-2.5 px-4">Client</th>
-                      <th className="py-2.5 px-4">Property</th>
-                      <th className="py-2.5 px-4">Date &amp; Slot</th>
-                      <th className="py-2.5 px-4">Status</th>
-                      <th className="py-2.5 px-4">Notes</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E4E6E1] text-xs">
-                    {appointments.map((apt) => (
-                      <tr key={apt.id} className="hover:bg-[#FAFAF7]">
-                        <td className="py-3 px-4 font-mono font-semibold text-[#1155CC]">
-                          {apt.enquiryCode}
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="font-semibold text-[#0B1A30]">{apt.customerName}</div>
-                          <div className="font-mono text-[#5A687A]">{apt.customerPhone}</div>
-                        </td>
-                        <td className="py-3 px-4">
-                          <div className="font-medium text-[#0B1A30]">{apt.propertyTitle}</div>
-                          <div className="text-[#5A687A]">{apt.locality}</div>
-                        </td>
-                        <td className="py-3 px-4 font-mono tabular-nums text-[#0B1A30]">
-                          {apt.proposedDate} · {apt.proposedSlot}
-                        </td>
-                        <td className="py-3 px-4">
-                          <StatusChip
-                            label={apt.status.replace('_', ' ')}
-                            tone={apt.status === 'confirmed' ? 'green' : 'amber'}
-                          />
-                        </td>
-                        <td className="py-3 px-4 text-[#5A687A]">
-                          {apt.ownerNote || apt.agentNote || 'Managed slot'}
-                        </td>
+              <div className="relative w-full md:w-64">
+                <Search className="w-3.5 h-3.5 text-[#5A687A] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="search"
+                  value={crmQuery}
+                  onChange={(e) => setCrmQuery(e.target.value)}
+                  placeholder="Search enquiry, client, property..."
+                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-lg focus:outline-none focus:border-[#1155CC]"
+                />
+              </div>
+            </div>
+
+            <div className="bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
+              {filteredVisits.length === 0 ? (
+                <div className="p-8 text-center text-xs text-[#5A687A]">
+                  No property visits match this filter. Select a lead in the CRM pipeline to propose a visit slot.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] text-xs font-medium text-[#5A687A]">
+                        <th className="py-3 px-4">Enquiry</th>
+                        <th className="py-3 px-4">Client</th>
+                        <th className="py-3 px-4">Property</th>
+                        <th className="py-3 px-4">Date &amp; Slot</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4">Notes</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                    </thead>
+                    <tbody className="divide-y divide-[#E4E6E1] text-xs">
+                      {filteredVisits.map((apt) => (
+                        <tr key={apt.id} className="hover:bg-[#FAFAF7]">
+                          <td className="py-3.5 px-4 font-mono font-semibold text-[#1155CC]">
+                            {apt.enquiryCode}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="font-semibold text-[#0B1A30]">{apt.customerName}</div>
+                            <div className="font-mono tabular-nums text-[#5A687A]">
+                              {apt.customerPhone}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <div className="font-medium text-[#0B1A30]">{apt.propertyTitle}</div>
+                            <div className="text-[#5A687A]">{apt.locality}</div>
+                          </td>
+                          <td className="py-3.5 px-4 font-mono tabular-nums text-[#0B1A30]">
+                            <div>{apt.proposedDate}</div>
+                            <div className="text-[#5A687A]">{apt.proposedSlot}</div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <StatusChip
+                              label={apt.status.replace('_', ' ')}
+                              tone={apt.status === 'confirmed' ? 'green' : 'amber'}
+                            />
+                          </td>
+                          <td className="py-3.5 px-4 text-[#5A687A]">
+                            {apt.ownerNote || apt.agentNote || 'Managed slot'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
         ) : (
           <>
-            {/* Filter Toolbar */}
-            <div className="bg-white border border-[#E4E6E1] rounded-lg p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="bg-white border border-[#E4E6E1] rounded-xl p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
@@ -1168,7 +1555,7 @@ export function OperationsViews({
                     key={s.id}
                     type="button"
                     onClick={() => setCrmStageFilter(s.id)}
-                    className={`px-2.5 py-1 rounded-md text-xs font-medium border cursor-pointer ${
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                       crmStageFilter === s.id
                         ? 'bg-[#0B1A30] text-white border-[#0B1A30]'
                         : 'bg-[#FAFAF7] text-[#334155] border-[#E4E6E1]'
@@ -1192,7 +1579,7 @@ export function OperationsViews({
                     key={o.id}
                     type="button"
                     onClick={() => setCrmOwnerFilter(o.id)}
-                    className={`px-2.5 py-1 rounded-md text-xs font-medium border cursor-pointer ${
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                       crmOwnerFilter === o.id
                         ? 'bg-[#1155CC] text-white border-[#1155CC]'
                         : 'bg-white text-[#5A687A] border-[#E4E6E1] hover:text-[#0B1A30]'
@@ -1210,14 +1597,14 @@ export function OperationsViews({
                   value={crmQuery}
                   onChange={(e) => setCrmQuery(e.target.value)}
                   placeholder="Search enquiry code, client..."
-                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-md focus:outline-none focus:border-[#1155CC]"
+                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-lg focus:outline-none focus:border-[#1155CC]"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
               {/* Lead List */}
-              <div className="xl:col-span-5 bg-white border border-[#E4E6E1] rounded-lg divide-y divide-[#E4E6E1]">
+              <div className="xl:col-span-5 bg-white border border-[#E4E6E1] rounded-xl divide-y divide-[#E4E6E1] overflow-hidden">
                 {filteredLeads.length === 0 ? (
                   <div className="p-8 text-center text-xs text-[#5A687A]">
                     No leads matching these filters.
@@ -1243,7 +1630,7 @@ export function OperationsViews({
                             tone={stageTone(lead.stage)}
                           />
                         </div>
-                        <div className="mt-1 text-sm font-semibold text-[#0B1A30]">
+                        <div className="mt-1.5 text-sm font-semibold text-[#0B1A30]">
                           {lead.propertyTitle}
                         </div>
                         <div className="text-xs text-[#5A687A] mt-0.5">
@@ -1263,11 +1650,12 @@ export function OperationsViews({
               {/* Active Lead Workspace */}
               <div className="xl:col-span-7">
                 {!activeLead ? (
-                  <div className="bg-white border border-[#E4E6E1] rounded-lg p-8 text-center text-sm text-[#5A687A]">
-                    Select a lead from the list to inspect details and log actions.
-                  </div>
+                  <DashboardEmptyState
+                    title="Select a lead from the queue"
+                    description="Click any enquiry on the left to inspect client & owner contacts, update pipeline stage, log calls, or schedule a visit."
+                  />
                 ) : (
-                  <div className="bg-white border border-[#E4E6E1] rounded-lg p-5 space-y-5">
+                  <div className="bg-white border border-[#E4E6E1] rounded-xl p-5 space-y-5">
                     <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[#E4E6E1]">
                       <div>
                         <div className="font-mono text-xs font-semibold text-[#1155CC]">
@@ -1276,7 +1664,7 @@ export function OperationsViews({
                         <h2 className="font-display text-lg font-semibold text-[#0B1A30] mt-0.5">
                           {activeLead.propertyTitle}
                         </h2>
-                        <p className="text-xs text-[#5A687A]">
+                        <p className="text-xs text-[#5A687A] mt-0.5">
                           {activeLead.locality} · Target: {activeLead.preferredDate || 'Flexible'} (
                           {activeLead.durationLabel})
                         </p>
@@ -1290,31 +1678,29 @@ export function OperationsViews({
                     {/* Private Contacts Bar */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-3 px-4 bg-[#FAFAF7] border border-[#E4E6E1] rounded-lg text-xs">
                       <div>
-                        <div className="font-mono text-[10px] uppercase tracking-wider text-[#5A687A]">
-                          Client Contact
-                        </div>
+                        <div className="text-[11px] font-medium text-[#5A687A]">Client Contact</div>
                         <div className="font-semibold text-[#0B1A30] mt-0.5">
                           {activeLead.customerName}
                         </div>
-                        <div className="font-mono text-[#1155CC]">
+                        <div className="font-mono tabular-nums text-[#1155CC] mt-0.5">
                           {activeLead.customerPhone || 'No phone provided'}
                         </div>
                       </div>
                       <div>
-                        <div className="font-mono text-[10px] uppercase tracking-wider text-[#5A687A]">
-                          Owner Contact
-                        </div>
+                        <div className="text-[11px] font-medium text-[#5A687A]">Owner Contact</div>
                         <div className="font-semibold text-[#0B1A30] mt-0.5">
                           {activeLead.ownerName}
                         </div>
-                        <div className="font-mono text-[#1155CC]">{activeLead.ownerPhone}</div>
+                        <div className="font-mono tabular-nums text-[#1155CC] mt-0.5">
+                          {activeLead.ownerPhone}
+                        </div>
                       </div>
                     </div>
 
                     {/* Stage Progression + Two-Person Assignment */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div>
-                        <label className="block font-mono text-[10.5px] uppercase tracking-wider text-[#5A687A] mb-1">
+                        <label className="block text-xs font-medium text-[#5A687A] mb-1">
                           Pipeline Stage
                         </label>
                         <select
@@ -1323,7 +1709,7 @@ export function OperationsViews({
                           onChange={(e) =>
                             handleStageUpdate(activeLead.id, e.target.value as CrmLeadStage)
                           }
-                          className="w-full px-3 py-2 text-xs font-medium bg-[#FAFAF7] border border-[#E4E6E1] rounded-md"
+                          className="w-full px-3 py-2 text-xs font-medium bg-[#FAFAF7] border border-[#E4E6E1] rounded-lg"
                         >
                           {CRM_STAGES.map((st) => (
                             <option key={st} value={st}>
@@ -1334,14 +1720,14 @@ export function OperationsViews({
                       </div>
 
                       <div>
-                        <label className="block font-mono text-[10.5px] uppercase tracking-wider text-[#5A687A] mb-1">
+                        <label className="block text-xs font-medium text-[#5A687A] mb-1">
                           Assigned Co-Lead
                         </label>
                         <select
                           value={activeLead.assignedAgentId || ''}
                           disabled={busyId === activeLead.id}
                           onChange={(e) => handleAssignLead(activeLead.id, e.target.value)}
-                          className="w-full px-3 py-2 text-xs font-medium bg-[#FAFAF7] border border-[#E4E6E1] rounded-md"
+                          className="w-full px-3 py-2 text-xs font-medium bg-[#FAFAF7] border border-[#E4E6E1] rounded-lg"
                         >
                           <option value="">Select partner...</option>
                           {twoPersonTeam.list.map((op) => (
@@ -1363,7 +1749,7 @@ export function OperationsViews({
                         <select
                           value={matchPropId || activeLead.propertyId}
                           onChange={(e) => setMatchPropId(e.target.value)}
-                          className="w-full px-3 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-md"
+                          className="w-full px-3 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-lg"
                         >
                           {properties
                             .filter(
@@ -1381,19 +1767,19 @@ export function OperationsViews({
                             type="date"
                             value={visitDate}
                             onChange={(e) => setVisitDate(e.target.value)}
-                            className="px-2.5 py-1.5 text-xs font-mono bg-[#FAFAF7] border border-[#E4E6E1] rounded-md"
+                            className="px-2.5 py-1.5 text-xs font-mono bg-[#FAFAF7] border border-[#E4E6E1] rounded-lg"
                           />
                           <input
                             type="text"
                             value={visitSlot}
                             onChange={(e) => setVisitSlot(e.target.value)}
-                            className="px-2.5 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-md"
+                            className="px-2.5 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-lg"
                           />
                         </div>
                         <button
                           type="submit"
                           disabled={busyId === activeLead.id}
-                          className="w-full py-2 text-xs font-semibold text-white bg-[#1155CC] hover:bg-[#0B1A30] rounded-md cursor-pointer"
+                          className="w-full py-2 text-xs font-semibold text-white bg-[#1155CC] hover:bg-[#0B1A30] rounded-lg cursor-pointer transition-colors"
                         >
                           Send Visit Slot Request
                         </button>
@@ -1425,12 +1811,12 @@ export function OperationsViews({
                           value={noteText}
                           onChange={(e) => setNoteText(e.target.value)}
                           placeholder="Log call summary, owner confirmation, or terms..."
-                          className="w-full px-3 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-md"
+                          className="w-full px-3 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-lg"
                         />
                         <button
                           type="submit"
                           disabled={busyId === activeLead.id}
-                          className="w-full py-2 text-xs font-semibold text-[#0B1A30] bg-[#FAFAF7] border border-[#E4E6E1] hover:border-[#0088FF] rounded-md cursor-pointer"
+                          className="w-full py-2 text-xs font-semibold text-[#0B1A30] bg-[#FAFAF7] border border-[#E4E6E1] hover:border-[#0088FF] rounded-lg cursor-pointer"
                         >
                           Log Entry
                         </button>
@@ -1439,10 +1825,10 @@ export function OperationsViews({
 
                     {/* Internal Timeline */}
                     <div className="pt-3 border-t border-[#E4E6E1] space-y-2">
-                      <div className="font-mono text-[10.5px] uppercase tracking-wider text-[#5A687A]">
+                      <div className="text-xs font-medium text-[#5A687A]">
                         Internal Activity Timeline
                       </div>
-                      <div className="divide-y divide-[#E4E6E1] border border-[#E4E6E1] rounded-md max-h-60 overflow-y-auto panel-scrollbar">
+                      <div className="divide-y divide-[#E4E6E1] border border-[#E4E6E1] rounded-lg max-h-60 overflow-y-auto panel-scrollbar">
                         {(activeLead.internalTimeline ?? [])
                           .slice()
                           .reverse()
@@ -1478,7 +1864,7 @@ export function OperationsViews({
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // 4. DEALS & SETTLEMENTS
+  // 5. DEALS & SETTLEMENTS
   // ─────────────────────────────────────────────────────────────────────────────
   if (activeTab === 'revenue' || activeTab === 'commissions') {
     const closedRevenue = deals
@@ -1488,6 +1874,9 @@ export function OperationsViews({
       .filter((d) => d.outcome === 'negotiating')
       .reduce((acc, d) => acc + d.commissionAmount, 0);
     const totalDealVolume = deals.reduce((acc, d) => acc + d.dealValue, 0);
+    const paidTotal = deals
+      .filter((d) => d.paymentStatus === 'paid')
+      .reduce((acc, d) => acc + d.commissionAmount, 0);
 
     return (
       <div className="space-y-6">
@@ -1497,27 +1886,34 @@ export function OperationsViews({
           subtitle="Closed transaction volumes, platform commissions, and payment status tracking."
         />
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <KpiTile
-            label="Realized Commission"
+            label="Realized commission"
             value={formatINR(closedRevenue)}
-            hint="Settled & closed-won"
+            hint="Closed-won ledger"
+            accent="green"
+            icon={<IndianRupee className="w-4 h-4" />}
+          />
+          <KpiTile
+            label="Settled / paid"
+            value={formatINR(paidTotal)}
+            hint="Received by Asquid"
             accent="green"
           />
           <KpiTile
-            label="Negotiating Pipeline"
+            label="Negotiating pipeline"
             value={formatINR(pipelineCommission)}
             hint="Active late-stage deals"
             accent="blue"
           />
           <KpiTile
-            label="Tracked Transaction Volume"
+            label="Tracked deal volume"
             value={formatINR(totalDealVolume)}
             hint={`${deals.length} recorded deals`}
           />
         </div>
 
-        <div className="bg-white border border-[#E4E6E1] rounded-lg overflow-hidden">
+        <div className="bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
           {deals.length === 0 ? (
             <div className="p-8 text-center text-xs text-[#5A687A]">
               No deals recorded yet. Moving a CRM lead to Deal Closed automatically creates a settlement record.
@@ -1526,41 +1922,41 @@ export function OperationsViews({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] font-mono text-[10.5px] uppercase tracking-wider text-[#5A687A]">
-                    <th className="py-2.5 px-4">Deal Ref</th>
-                    <th className="py-2.5 px-4">Property</th>
-                    <th className="py-2.5 px-4">Vertical</th>
-                    <th className="py-2.5 px-4 text-right">Deal Value</th>
-                    <th className="py-2.5 px-4 text-right">Commission</th>
-                    <th className="py-2.5 px-4">Outcome</th>
-                    <th className="py-2.5 px-4">Settlement</th>
+                  <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] text-xs font-medium text-[#5A687A]">
+                    <th className="py-3 px-4">Deal Ref</th>
+                    <th className="py-3 px-4">Property</th>
+                    <th className="py-3 px-4">Vertical</th>
+                    <th className="py-3 px-4 text-right">Deal Value</th>
+                    <th className="py-3 px-4 text-right">Commission</th>
+                    <th className="py-3 px-4">Outcome</th>
+                    <th className="py-3 px-4">Settlement</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E4E6E1] text-xs">
                   {deals.map((d) => (
                     <tr key={d.id} className="hover:bg-[#FAFAF7]">
-                      <td className="py-3 px-4 font-mono font-semibold text-[#1155CC]">
+                      <td className="py-3.5 px-4 font-mono font-semibold text-[#1155CC]">
                         {d.enquiryCode}
                       </td>
-                      <td className="py-3 px-4 font-medium text-[#0B1A30] text-sm">
+                      <td className="py-3.5 px-4 font-semibold text-[#0B1A30] text-sm">
                         {d.propertyTitle}
                       </td>
-                      <td className="py-3 px-4 font-mono uppercase text-[#5A687A]">
+                      <td className="py-3.5 px-4 font-mono uppercase text-[#5A687A]">
                         {d.listingType}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums text-[#0B1A30]">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums text-[#0B1A30]">
                         {formatINR(d.dealValue)}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[#0B1A30]">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-[#0B1A30]">
                         {formatINR(d.commissionAmount)} ({d.commissionRatePct}%)
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3.5 px-4">
                         <StatusChip
                           label={d.outcome.replace('_', ' ')}
                           tone={d.outcome === 'closed_won' ? 'green' : 'amber'}
                         />
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3.5 px-4">
                         {actor.role === 'admin' ? (
                           <select
                             aria-label={`Settlement status for ${d.enquiryCode}`}
@@ -1597,7 +1993,7 @@ export function OperationsViews({
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // 5. SUPPORT & DIRECTORY (Tickets, Flagged Reports, Customers, Property Owners)
+  // 6. SUPPORT & DIRECTORY (Tickets, Flagged Reports, Customers, Property Owners)
   // ─────────────────────────────────────────────────────────────────────────────
   if (
     activeTab === 'support_tickets' ||
@@ -1611,11 +2007,11 @@ export function OperationsViews({
       <div className="space-y-5">
         <SectionHeader
           eyebrow="Client Concierge & Contacts"
-          title="Support & Directory"
+          title="Directory & Support Desk"
           subtitle="Resolve customer support tickets, inspect listing reports, and look up verified owners or clients."
         />
 
-        <div className="bg-white border border-[#E4E6E1] rounded-lg p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="bg-white border border-[#E4E6E1] rounded-xl p-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex flex-wrap gap-1.5">
             {(
               [
@@ -1629,7 +2025,7 @@ export function OperationsViews({
                 key={t.id}
                 type="button"
                 onClick={() => setDirSubTab(t.id)}
-                className={`px-3 py-1.5 rounded-md text-xs font-medium border cursor-pointer whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer whitespace-nowrap ${
                   dirSubTab === t.id
                     ? 'bg-[#0B1A30] text-white border-[#0B1A30]'
                     : 'bg-[#FAFAF7] text-[#334155] border-[#E4E6E1]'
@@ -1647,17 +2043,16 @@ export function OperationsViews({
               value={dirQuery}
               onChange={(e) => setDirQuery(e.target.value)}
               placeholder="Search name, subject, town..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-md focus:outline-none focus:border-[#1155CC]"
+              className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-lg focus:outline-none focus:border-[#1155CC]"
             />
           </div>
         </div>
 
         {dirSubTab === 'tickets' && (
-          <div className="bg-white border border-[#E4E6E1] rounded-lg divide-y divide-[#E4E6E1]">
-            {tickets.filter((t) => !q || `${t.subject} ${t.userName} ${t.id}`.toLowerCase().includes(q)).length === 0 ? (
-              <div className="p-8 text-center text-xs text-[#5A687A]">
-                Support queue is clean.
-              </div>
+          <div className="bg-white border border-[#E4E6E1] rounded-xl divide-y divide-[#E4E6E1]">
+            {tickets.filter((t) => !q || `${t.subject} ${t.userName} ${t.id}`.toLowerCase().includes(q))
+              .length === 0 ? (
+              <div className="p-8 text-center text-xs text-[#5A687A]">Support queue is clean.</div>
             ) : (
               tickets
                 .filter((t) => !q || `${t.subject} ${t.userName} ${t.id}`.toLowerCase().includes(q))
@@ -1666,13 +2061,18 @@ export function OperationsViews({
                     key={t.id}
                     className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                   >
-                    <div className="space-y-0.5">
+                    <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2.5">
                         <span className="font-mono font-semibold text-[#1155CC]">{t.id}</span>
                         <StatusChip
                           label={t.status.replace('_', ' ')}
                           tone={t.status === 'resolved' ? 'green' : 'amber'}
                         />
+                        {t.assignedToName && (
+                          <span className="text-[11px] text-[#5A687A]">
+                            Assigned: {t.assignedToName}
+                          </span>
+                        )}
                       </div>
                       <div className="text-sm font-semibold text-[#0B1A30]">{t.subject}</div>
                       <div className="text-[#5A687A]">
@@ -1682,13 +2082,32 @@ export function OperationsViews({
 
                     <div className="flex items-center gap-2 shrink-0">
                       <select
+                        aria-label={`Assign ticket ${t.id}`}
+                        value={t.assignedToId || ''}
+                        disabled={busyId === t.id}
+                        onChange={(e) =>
+                          handleTicketUpdate(t.id, { assignedToId: e.target.value })
+                        }
+                        className="px-2.5 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-lg cursor-pointer"
+                      >
+                        <option value="">Assign...</option>
+                        {twoPersonTeam.list.map((op) => (
+                          <option key={op.id} value={op.id}>
+                            {op.name.split(' ')[0]}
+                          </option>
+                        ))}
+                      </select>
+
+                      <select
                         aria-label={`Status for ticket ${t.id}`}
                         value={t.status}
                         disabled={busyId === t.id}
                         onChange={(e) =>
-                          handleTicketStatus(t.id, e.target.value as SupportTicket['status'])
+                          handleTicketUpdate(t.id, {
+                            status: e.target.value as SupportTicket['status'],
+                          })
                         }
-                        className="px-2.5 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-md cursor-pointer"
+                        className="px-2.5 py-1.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-lg cursor-pointer"
                       >
                         <option value="open">Open</option>
                         <option value="in_review">In Review</option>
@@ -1702,7 +2121,7 @@ export function OperationsViews({
         )}
 
         {dirSubTab === 'reports' && (
-          <div className="bg-white border border-[#E4E6E1] rounded-lg divide-y divide-[#E4E6E1]">
+          <div className="bg-white border border-[#E4E6E1] rounded-xl divide-y divide-[#E4E6E1]">
             {reports.length === 0 ? (
               <div className="p-8 text-center text-xs text-[#5A687A]">
                 No flagged listing reports right now.
@@ -1714,7 +2133,7 @@ export function OperationsViews({
                     <div className="font-semibold text-[#0B1A30]">
                       Listing {r.listingId} · {r.reason}
                     </div>
-                    <p className="text-[#5A687A]">{r.details || 'No extra details'}</p>
+                    <p className="text-[#5A687A] mt-0.5">{r.details || 'No extra details'}</p>
                   </div>
                   <span className="font-mono text-[#5A687A]">{r.id}</span>
                 </div>
@@ -1724,15 +2143,16 @@ export function OperationsViews({
         )}
 
         {(dirSubTab === 'customers' || dirSubTab === 'owners') && (
-          <div className="bg-white border border-[#E4E6E1] rounded-lg overflow-hidden">
+          <div className="bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] font-mono text-[10.5px] uppercase tracking-wider text-[#5A687A]">
-                    <th className="py-2.5 px-4">Name</th>
-                    <th className="py-2.5 px-4">Contact</th>
-                    <th className="py-2.5 px-4">Town / Hub</th>
-                    <th className="py-2.5 px-4">KYC</th>
+                  <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] text-xs font-medium text-[#5A687A]">
+                    <th className="py-3 px-4">Name</th>
+                    <th className="py-3 px-4">Contact</th>
+                    <th className="py-3 px-4">Town / Hub</th>
+                    <th className="py-3 px-4">KYC Status</th>
+                    {actor.role === 'admin' && <th className="py-3 px-4 text-right">Account</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E4E6E1] text-xs">
@@ -1740,21 +2160,55 @@ export function OperationsViews({
                     .filter((u) => !q || `${u.name} ${u.town} ${u.email}`.toLowerCase().includes(q))
                     .map((u) => (
                       <tr key={u.id} className="hover:bg-[#FAFAF7]">
-                        <td className="py-3 px-4">
+                        <td className="py-3.5 px-4">
                           <div className="font-semibold text-[#0B1A30] text-sm">{u.name}</div>
                           <div className="text-[#5A687A]">{u.title}</div>
                         </td>
-                        <td className="py-3 px-4">
-                          <div className="font-mono text-[#1155CC]">{u.phone}</div>
+                        <td className="py-3.5 px-4">
+                          <div className="font-mono tabular-nums text-[#1155CC]">{u.phone}</div>
                           <div className="text-[#5A687A]">{u.email}</div>
                         </td>
-                        <td className="py-3 px-4 text-[#334155]">{u.town}</td>
-                        <td className="py-3 px-4">
-                          <StatusChip
-                            label={u.kycStatus || 'verified'}
-                            tone={u.kycStatus === 'pending' ? 'amber' : 'green'}
-                          />
+                        <td className="py-3.5 px-4 text-[#334155]">{u.town}</td>
+                        <td className="py-3.5 px-4">
+                          {actor.role === 'admin' ? (
+                            <select
+                              aria-label={`KYC status for ${u.name}`}
+                              value={u.kycStatus || 'verified'}
+                              disabled={busyId === u.id}
+                              onChange={(e) =>
+                                handleGovernUser(u.id, {
+                                  kycStatus: e.target.value as 'verified' | 'pending' | 'rejected',
+                                })
+                              }
+                              className="px-2.5 py-1 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-md cursor-pointer"
+                            >
+                              <option value="verified">Verified</option>
+                              <option value="pending">Pending</option>
+                              <option value="rejected">Rejected</option>
+                            </select>
+                          ) : (
+                            <StatusChip
+                              label={u.kycStatus || 'verified'}
+                              tone={u.kycStatus === 'pending' ? 'amber' : 'green'}
+                            />
+                          )}
                         </td>
+                        {actor.role === 'admin' && (
+                          <td className="py-3.5 px-4 text-right">
+                            <button
+                              type="button"
+                              disabled={busyId === u.id}
+                              onClick={() => handleGovernUser(u.id, { active: u.active === false })}
+                              className={`px-2.5 py-1 text-[11px] font-semibold rounded-md border cursor-pointer ${
+                                u.active === false
+                                  ? 'border-[#16A34A]/40 text-[#15803D] bg-[#16A34A]/5'
+                                  : 'border-[#E4E6E1] text-[#334155] hover:border-[#DC2626] hover:text-[#B91C1C]'
+                              }`}
+                            >
+                              {u.active === false ? 'Reactivate' : 'Suspend'}
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     ))}
                 </tbody>
@@ -1767,7 +2221,7 @@ export function OperationsViews({
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // 6. AUDIT & TWO-PERSON DIVISION RULES
+  // 7. AUDIT & TWO-PERSON DIVISION RULES
   // ─────────────────────────────────────────────────────────────────────────────
   if (
     activeTab === 'staff_permissions' ||
@@ -1787,14 +2241,15 @@ export function OperationsViews({
       <div className="space-y-5">
         <SectionHeader
           eyebrow="Operating Charter & Audit"
-          title="Two-Person Division & Platform Audit"
-          subtitle="Clear responsibility split between both co-leads, immutable activity ledger, and regional hub coverage."
+          title="Audit & Governance"
+          subtitle="Clear responsibility split between both co-leads, role permission boundaries, account security, immutable activity ledger, and regional hub coverage."
         />
 
-        <div className="bg-white border border-[#E4E6E1] rounded-lg p-3.5 flex flex-wrap gap-1.5">
+        <div className="bg-white border border-[#E4E6E1] rounded-xl p-3.5 flex flex-wrap gap-1.5">
           {(
             [
-              { id: 'division', label: '2-Person Responsibility Split' },
+              { id: 'division', label: 'Operating Charter & Permissions' },
+              { id: 'security', label: 'Security & Accounts' },
               { id: 'audit', label: `Audit Log (${auditLogs.length})` },
               { id: 'clusters', label: 'Regional Hubs & Categories' },
             ] as const
@@ -1803,7 +2258,7 @@ export function OperationsViews({
               key={t.id}
               type="button"
               onClick={() => setGovSubTab(t.id)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium border cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                 govSubTab === t.id
                   ? 'bg-[#0B1A30] text-white border-[#0B1A30]'
                   : 'bg-[#FAFAF7] text-[#334155] border-[#E4E6E1]'
@@ -1814,18 +2269,143 @@ export function OperationsViews({
           ))}
         </div>
 
+        {govSubTab === 'security' && (
+          <div className="space-y-5">
+            <ChangePasswordCard subtitle="Rotate your operator password and immediately invalidate prior session tokens." />
+
+            {actor.role === 'admin' && (
+              <div className="bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
+                <div className="px-5 py-4 border-b border-[#E4E6E1] flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-display text-base font-semibold text-[#0B1A30]">
+                      Account Access &amp; Credential Governance
+                    </h3>
+                    <p className="text-xs text-[#5A687A] mt-0.5">
+                      Set or reset passwords, verify owner KYC status, or suspend accounts. Updating a password or suspending an account immediately invalidates active sessions.
+                    </p>
+                  </div>
+                  {govFeedback && (
+                    <span className="text-xs font-medium text-[#1155CC]">{govFeedback}</span>
+                  )}
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] font-medium text-[#5A687A]">
+                        <th className="py-3 px-4">User</th>
+                        <th className="py-3 px-4">Role</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4">KYC</th>
+                        <th className="py-3 px-4">Set / Reset Password</th>
+                        <th className="py-3 px-4 text-right">Access</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E4E6E1]">
+                      {allUsers.map((u) => (
+                        <tr key={u.id} className="hover:bg-[#FAFAF7]">
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-[#0B1A30]">{u.name}</div>
+                            <div className="text-[11px] text-[#5A687A]">{u.email}</div>
+                          </td>
+                          <td className="py-3 px-4 font-mono uppercase text-[#5A687A]">
+                            {u.role.replace('_', ' ')}
+                          </td>
+                          <td className="py-3 px-4">
+                            <StatusChip
+                              label={u.active === false ? 'Suspended' : 'Active'}
+                              tone={u.active === false ? 'red' : 'green'}
+                            />
+                          </td>
+                          <td className="py-3 px-4">
+                            <select
+                              aria-label={`Governance KYC for ${u.name}`}
+                              value={u.kycStatus || 'verified'}
+                              disabled={busyId === u.id}
+                              onChange={(e) =>
+                                handleGovernUser(u.id, {
+                                  kycStatus: e.target.value as 'verified' | 'pending' | 'rejected',
+                                })
+                              }
+                              className="px-2 py-1 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-md cursor-pointer"
+                            >
+                              <option value="verified">Verified</option>
+                              <option value="pending">Pending</option>
+                              <option value="rejected">Rejected</option>
+                            </select>
+                          </td>
+                          <td className="py-3 px-4 min-w-[230px]">
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="password"
+                                minLength={8}
+                                value={govResetDrafts[u.id] || ''}
+                                onChange={(e) =>
+                                  setGovResetDrafts((prev) => ({ ...prev, [u.id]: e.target.value }))
+                                }
+                                placeholder="New password (8+ chars)"
+                                className="flex-1 h-8 px-2.5 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-md focus:outline-none focus:border-[#0088FF]"
+                              />
+                              <button
+                                type="button"
+                                disabled={
+                                  busyId === u.id || (govResetDrafts[u.id] || '').length < 8
+                                }
+                                onClick={() =>
+                                  handleGovernUser(
+                                    u.id,
+                                    { newPassword: govResetDrafts[u.id] },
+                                    true
+                                  )
+                                }
+                                className="h-8 px-2.5 text-[11px] font-semibold bg-[#0B1A30] hover:bg-[#1155CC] disabled:opacity-40 text-white rounded-md cursor-pointer whitespace-nowrap"
+                              >
+                                Set
+                              </button>
+                            </div>
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            {u.id === actor.id ? (
+                              <span className="text-[11px] text-[#5A687A]">Current session</span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={busyId === u.id}
+                                onClick={() =>
+                                  handleGovernUser(u.id, { active: u.active === false })
+                                }
+                                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md border cursor-pointer ${
+                                  u.active === false
+                                    ? 'border-[#16A34A]/40 text-[#15803D] bg-[#16A34A]/5'
+                                    : 'border-[#E4E6E1] text-[#B91C1C] hover:border-[#DC2626]'
+                                }`}
+                              >
+                                {u.active === false ? 'Reactivate' : 'Suspend'}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
         {govSubTab === 'division' && (
           <div className="space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {twoPersonTeam.list.map((op) => (
                 <div
                   key={op.id}
-                  className="bg-white border border-[#E4E6E1] rounded-lg p-5 space-y-2.5"
+                  className="bg-white border border-[#E4E6E1] rounded-xl p-5 space-y-3"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5">
                       <span
-                        className={`w-8 h-8 rounded-md text-white font-mono text-xs font-semibold flex items-center justify-center ${
+                        className={`w-8 h-8 rounded-lg text-white font-mono text-xs font-semibold flex items-center justify-center ${
                           op.role === 'admin' ? 'bg-[#0B1A30]' : 'bg-[#1155CC]'
                         }`}
                       >
@@ -1840,23 +2420,26 @@ export function OperationsViews({
                     </div>
                     <StatusChip label="Active Co-Lead" tone="green" />
                   </div>
-                  <div className="pt-2 border-t border-[#E4E6E1] flex flex-wrap justify-between gap-2 text-xs text-[#5A687A]">
-                    <span className="font-mono">{op.phone}</span>
+                  <div className="pt-2.5 border-t border-[#E4E6E1] flex flex-wrap justify-between gap-2 text-xs text-[#5A687A]">
+                    <span className="font-mono tabular-nums">{op.phone}</span>
                     <span>{op.town}</span>
                   </div>
                 </div>
               ))}
             </div>
 
-            <div className="bg-white border border-[#E4E6E1] rounded-lg overflow-hidden">
+            <div className="bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#E4E6E1] font-display text-sm font-semibold text-[#0B1A30]">
+                Two-Person Operating Split
+              </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] font-mono text-[10.5px] uppercase tracking-wider text-[#5A687A]">
-                      <th className="py-2.5 px-4">Workflow Domain</th>
-                      <th className="py-2.5 px-4">Gaurav Timsina (Partner A)</th>
-                      <th className="py-2.5 px-4">Darpan Dahal (Partner B)</th>
-                      <th className="py-2.5 px-4">Backup &amp; Handoff Rule</th>
+                    <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] font-medium text-[#5A687A]">
+                      <th className="py-3 px-4">Workflow Domain</th>
+                      <th className="py-3 px-4">Gaurav Timsina (Partner A)</th>
+                      <th className="py-3 px-4">Darpan Dahal (Partner B)</th>
+                      <th className="py-3 px-4">Backup &amp; Handoff Rule</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E4E6E1]">
@@ -1866,6 +2449,40 @@ export function OperationsViews({
                         <td className="py-3 px-4 text-[#334155]">{row.partnerA}</td>
                         <td className="py-3 px-4 text-[#334155]">{row.partnerB}</td>
                         <td className="py-3 px-4 text-[#5A687A]">{row.handoffRule}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#E4E6E1] font-display text-sm font-semibold text-[#0B1A30]">
+                Role Access &amp; Privacy Matrix
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] font-medium text-[#5A687A]">
+                      <th className="py-3 px-4">Capability</th>
+                      <th className="py-3 px-4">Customer</th>
+                      <th className="py-3 px-4">Owner</th>
+                      <th className="py-3 px-4">Sales</th>
+                      <th className="py-3 px-4">Verifier</th>
+                      <th className="py-3 px-4">Partner B</th>
+                      <th className="py-3 px-4">Partner A</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E4E6E1]">
+                    {PERMISSION_MATRIX_ROWS.map((row) => (
+                      <tr key={row.capability} className="hover:bg-[#FAFAF7]">
+                        <td className="py-3 px-4 font-semibold text-[#0B1A30]">{row.capability}</td>
+                        <td className="py-3 px-4 text-[#5A687A]">{row.customer}</td>
+                        <td className="py-3 px-4 text-[#5A687A]">{row.owner}</td>
+                        <td className="py-3 px-4 text-[#5A687A]">{row.salesAgent}</td>
+                        <td className="py-3 px-4 text-[#5A687A]">{row.verifier}</td>
+                        <td className="py-3 px-4 text-[#334155]">{row.opsManager}</td>
+                        <td className="py-3 px-4 font-medium text-[#0B1A30]">{row.admin}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -1884,41 +2501,49 @@ export function OperationsViews({
                 value={auditQuery}
                 onChange={(e) => setAuditQuery(e.target.value)}
                 placeholder="Filter audit action, actor, or target..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-[#E4E6E1] rounded-md"
+                className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-[#E4E6E1] rounded-lg"
               />
             </div>
 
-            <div className="bg-white border border-[#E4E6E1] rounded-lg divide-y divide-[#E4E6E1]">
+            <div className="bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
               {filteredAudit.length === 0 ? (
                 <div className="p-8 text-center text-xs text-[#5A687A]">
                   No audit events match your search.
                 </div>
               ) : (
-                filteredAudit.map((log) => (
-                  <div
-                    key={log.id}
-                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
-                  >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-semibold text-[#1155CC]">{log.action}</span>
-                        <span className="text-[#5A687A]">· {log.targetId}</span>
-                      </div>
-                      <div className="text-[#0B1A30] mt-0.5">{log.details}</div>
-                    </div>
-                    <div className="text-right text-[#5A687A] shrink-0">
-                      <div className="font-medium text-[#0B1A30]">{log.actorName}</div>
-                      <div className="font-mono tabular-nums">
-                        {new Date(log.timestamp).toLocaleString('en-IN', {
-                          day: 'numeric',
-                          month: 'short',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                ))
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] font-medium text-[#5A687A]">
+                        <th className="py-3 px-4">Action</th>
+                        <th className="py-3 px-4">Target</th>
+                        <th className="py-3 px-4">Details</th>
+                        <th className="py-3 px-4">Actor</th>
+                        <th className="py-3 px-4 text-right">Timestamp</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E4E6E1]">
+                      {filteredAudit.map((log) => (
+                        <tr key={log.id} className="hover:bg-[#FAFAF7]">
+                          <td className="py-3 px-4 font-mono font-semibold text-[#1155CC]">
+                            {log.action}
+                          </td>
+                          <td className="py-3 px-4 font-mono text-[#5A687A]">{log.targetId}</td>
+                          <td className="py-3 px-4 text-[#0B1A30]">{log.details}</td>
+                          <td className="py-3 px-4 font-medium text-[#334155]">{log.actorName}</td>
+                          <td className="py-3 px-4 text-right font-mono tabular-nums text-[#5A687A]">
+                            {new Date(log.timestamp).toLocaleString('en-IN', {
+                              day: 'numeric',
+                              month: 'short',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </div>
           </div>
@@ -1926,7 +2551,7 @@ export function OperationsViews({
 
         {govSubTab === 'clusters' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-            <div className="bg-white border border-[#E4E6E1] rounded-lg divide-y divide-[#E4E6E1]">
+            <div className="bg-white border border-[#E4E6E1] rounded-xl divide-y divide-[#E4E6E1]">
               <div className="px-4 py-3 border-b border-[#E4E6E1] font-display text-sm font-semibold text-[#0B1A30]">
                 Active Sikkim &amp; Darjeeling Hubs
               </div>
@@ -1941,7 +2566,7 @@ export function OperationsViews({
               ))}
             </div>
 
-            <div className="bg-white border border-[#E4E6E1] rounded-lg divide-y divide-[#E4E6E1]">
+            <div className="bg-white border border-[#E4E6E1] rounded-xl divide-y divide-[#E4E6E1]">
               <div className="px-4 py-3 border-b border-[#E4E6E1] font-display text-sm font-semibold text-[#0B1A30]">
                 Marketplace Categories
               </div>
@@ -1959,7 +2584,7 @@ export function OperationsViews({
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
-  // 7. DEFAULT: EXECUTIVE COMMAND OVERVIEW (TWO-PERSON WORKSPACE)
+  // 8. DEFAULT: EXECUTIVE COMMAND OVERVIEW
   // ─────────────────────────────────────────────────────────────────────────────
   const activeListingsCount = properties.filter(
     (p) => p.approvalStatus === 'approved' && p.status === 'Active'
@@ -1971,79 +2596,172 @@ export function OperationsViews({
   const pA = twoPersonTeam.partnerA;
   const pB = twoPersonTeam.partnerB;
 
-  // Vertical breakdown for simple horizontal bars
   const verticals = [
     {
+      id: 'stay',
       label: 'Stays & Homestays',
-      count: properties.filter((p) => p.listingType === 'stay').length,
-      color: 'bg-[#0B1A30]',
+      value: properties.filter((p) => p.listingType === 'stay').length,
+      colorClass: 'bg-[#0B1A30]',
+      onClick: () => navigate('all_properties'),
     },
     {
+      id: 'rental',
       label: 'Monthly Rentals',
-      count: properties.filter((p) => p.listingType === 'rental').length,
-      color: 'bg-[#1155CC]',
+      value: properties.filter((p) => p.listingType === 'rental').length,
+      colorClass: 'bg-[#1155CC]',
+      onClick: () => navigate('all_properties'),
     },
     {
+      id: 'pg',
       label: 'PG & Co-living',
-      count: properties.filter((p) => p.listingType === 'pg').length,
-      color: 'bg-[#0088FF]',
+      value: properties.filter((p) => p.listingType === 'pg').length,
+      colorClass: 'bg-[#0088FF]',
+      onClick: () => navigate('all_properties'),
     },
     {
+      id: 'sale',
       label: 'Plots & Land Sales',
-      count: properties.filter((p) => p.listingType === 'sale').length,
-      color: 'bg-[#1E4D3B]',
+      value: properties.filter((p) => p.listingType === 'sale').length,
+      colorClass: 'bg-[#1E4D3B]',
+      onClick: () => navigate('all_properties'),
     },
   ];
-  const maxVertical = Math.max(1, ...verticals.map((v) => v.count));
+
+  const pipelineFunnelRows = [
+    {
+      id: 'new',
+      label: 'Received & Contacted',
+      value: leads.filter(
+        (l) => l.stage === 'enquiry_received' || l.stage === 'agent_contacted'
+      ).length,
+      colorClass: 'bg-[#0B1A30]',
+      onClick: () => navigate('leads_enquiries'),
+    },
+    {
+      id: 'matching',
+      label: 'Availability & Options Sent',
+      value: leads.filter(
+        (l) => l.stage === 'owner_availability_check' || l.stage === 'options_sent'
+      ).length,
+      colorClass: 'bg-[#1155CC]',
+      onClick: () => navigate('leads_enquiries'),
+    },
+    {
+      id: 'visits',
+      label: 'Visit Scheduled & Negotiating',
+      value: leads.filter((l) => l.stage === 'visit_scheduled' || l.stage === 'negotiation')
+        .length,
+      colorClass: 'bg-[#0088FF]',
+      onClick: () => navigate('leads_enquiries'),
+    },
+    {
+      id: 'closed',
+      label: 'Deal Closed (Won)',
+      value: leads.filter((l) => l.stage === 'closed_won').length,
+      colorClass: 'bg-[#16A34A]',
+      onClick: () => navigate('revenue'),
+    },
+  ];
 
   return (
     <div className="space-y-6">
       <SectionHeader
-        eyebrow={`Signed in as ${actor.name}`}
-        title="Asquid Two-Person Command Desk"
-        subtitle="Unified view across verified Sikkim inventory, pending KYC approvals, active client enquiries, and scheduled site visits."
+        eyebrow={`Operations Desk · ${actor.name}`}
+        title="Asquid Command Centre"
+        subtitle="Executive overview across verified Sikkim inventory, pending KYC approvals, active client enquiries, scheduled site visits, and settlements."
         action={
-          <button
-            type="button"
-            onClick={() => navigate('task_split')}
-            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#0B1A30] hover:bg-[#1155CC] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <ArrowLeftRight className="w-3.5 h-3.5" />
-            <span>Open 2-Person Task Board</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate('analytics')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#0B1A30] bg-white border border-[#E4E6E1] hover:border-[#0088FF] rounded-lg transition-colors whitespace-nowrap cursor-pointer"
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+              <span>Analytics</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('task_split')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0B1A30] hover:bg-[#1155CC] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ArrowLeftRight className="w-3.5 h-3.5" />
+              <span>2-Person Task Board</span>
+            </button>
+          </div>
         }
       />
 
       {/* Executive KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiTile
-          label="Live Verified Spaces"
+          label="Live verified spaces"
           value={activeListingsCount}
           hint={`${properties.length} total properties`}
           accent="navy"
+          icon={<Building2 className="w-4 h-4" />}
         />
         <KpiTile
-          label="Pending Review"
+          label="Pending review"
           value={workload.pendingProps.length}
           hint="KYC, deed or edit checks"
           accent="amber"
+          icon={<ClipboardCheck className="w-4 h-4" />}
         />
         <KpiTile
-          label="Open Client Enquiries"
+          label="Open client enquiries"
           value={workload.openLeads.length}
-          hint={`${workload.activeVisits.length} visits scheduled`}
+          hint={`${workload.activeVisits.length} active visits`}
           accent="blue"
+          icon={<Briefcase className="w-4 h-4" />}
         />
         <KpiTile
-          label="Realized Commission"
+          label="Realized commission"
           value={formatINR(realizedCommission)}
           hint={`${deals.filter((d) => d.outcome === 'closed_won').length} closed deals`}
           accent="green"
+          icon={<IndianRupee className="w-4 h-4" />}
         />
       </div>
 
+      {/* Tasteful Charts Row: Pipeline Funnel + Supply Mix */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <div className="bg-white border border-[#E4E6E1] rounded-xl p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-display text-base font-semibold text-[#0B1A30]">
+                Enquiry Pipeline Stage Mix
+              </h2>
+              <p className="text-xs text-[#5A687A]">Click any stage to open CRM</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('analytics')}
+              className="text-xs font-semibold text-[#1155CC] hover:underline cursor-pointer"
+            >
+              Full analytics
+            </button>
+          </div>
+          <HorizontalDistributionBars rows={pipelineFunnelRows} />
+        </div>
+
+        <div className="bg-white border border-[#E4E6E1] rounded-xl p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-display text-base font-semibold text-[#0B1A30]">
+                Marketplace Supply Mix
+              </h2>
+              <p className="text-xs text-[#5A687A]">Inventory across all verticals</p>
+            </div>
+            <span className="font-mono text-xs tabular-nums text-[#5A687A]">
+              {properties.length} listings
+            </span>
+          </div>
+          <HorizontalDistributionBars rows={verticals} />
+        </div>
+      </div>
+
       {/* Two-Person Division Overview */}
-      <section className="bg-white border border-[#E4E6E1] rounded-lg overflow-hidden">
+      <section className="bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
         <div className="px-5 py-3.5 border-b border-[#E4E6E1] bg-[#FAFAF7] flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="font-display text-base font-semibold text-[#0B1A30]">
@@ -2080,7 +2798,7 @@ export function OperationsViews({
                 </span>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#E4E6E1] text-xs">
+              <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[#E4E6E1] text-xs">
                 <div>
                   <div className="text-[#5A687A]">Verifications</div>
                   <div className="font-mono font-semibold tabular-nums text-[#0B1A30] mt-0.5">
@@ -2101,11 +2819,11 @@ export function OperationsViews({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 pt-1">
+              <div className="flex items-center gap-3 pt-1">
                 <button
                   type="button"
                   onClick={() => navigate('property_verification')}
-                  className="px-3 py-1.5 text-xs font-medium text-[#0B1A30] border border-[#E4E6E1] hover:border-[#0B1A30] rounded-md cursor-pointer"
+                  className="px-3 py-1.5 text-xs font-medium text-[#0B1A30] border border-[#E4E6E1] hover:border-[#0B1A30] rounded-lg cursor-pointer"
                 >
                   Open Verification Queue
                 </button>
@@ -2144,7 +2862,7 @@ export function OperationsViews({
                 </span>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#E4E6E1] text-xs">
+              <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[#E4E6E1] text-xs">
                 <div>
                   <div className="text-[#5A687A]">Open Enquiries</div>
                   <div className="font-mono font-semibold tabular-nums text-[#0B1A30] mt-0.5">
@@ -2165,11 +2883,11 @@ export function OperationsViews({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 pt-1">
+              <div className="flex items-center gap-3 pt-1">
                 <button
                   type="button"
                   onClick={() => navigate('leads_enquiries')}
-                  className="px-3 py-1.5 text-xs font-medium text-white bg-[#1155CC] hover:bg-[#0B1A30] rounded-md cursor-pointer"
+                  className="px-3 py-1.5 text-xs font-medium text-white bg-[#1155CC] hover:bg-[#0B1A30] rounded-lg cursor-pointer"
                 >
                   Open Client CRM
                 </button>
@@ -2189,9 +2907,9 @@ export function OperationsViews({
         </div>
       </section>
 
-      {/* Bottom Operational Grid: Priority Queue + Supply Mix */}
+      {/* Priority Queue + Verification Snapshot */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div className="xl:col-span-7 bg-white border border-[#E4E6E1] rounded-lg overflow-hidden">
+        <div className="xl:col-span-7 bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
           <div className="px-5 py-3.5 border-b border-[#E4E6E1] flex items-center justify-between">
             <h2 className="font-display text-base font-semibold text-[#0B1A30]">
               Active Client Enquiries
@@ -2217,10 +2935,10 @@ export function OperationsViews({
                     </span>
                     <StatusChip label={STAGE_LABELS[lead.stage]} tone={stageTone(lead.stage)} />
                   </div>
-                  <div className="text-sm font-semibold text-[#0B1A30] truncate mt-0.5">
+                  <div className="text-sm font-semibold text-[#0B1A30] truncate mt-1">
                     {lead.propertyTitle}
                   </div>
-                  <div className="text-xs text-[#5A687A]">
+                  <div className="text-xs text-[#5A687A] mt-0.5">
                     {lead.customerName} · {lead.locality} · Owner:{' '}
                     <span className="text-[#0B1A30]">{lead.assignedAgentName || 'Unassigned'}</span>
                   </div>
@@ -2231,7 +2949,7 @@ export function OperationsViews({
                     setSelectedLeadId(lead.id);
                     navigate('leads_enquiries');
                   }}
-                  className="px-2.5 py-1 text-xs font-medium text-[#334155] border border-[#E4E6E1] hover:border-[#1155CC] rounded-md shrink-0 cursor-pointer"
+                  className="px-3 py-1.5 text-xs font-medium text-[#334155] border border-[#E4E6E1] hover:border-[#1155CC] rounded-lg shrink-0 cursor-pointer"
                 >
                   Open
                 </button>
@@ -2240,67 +2958,40 @@ export function OperationsViews({
           </div>
         </div>
 
-        <div className="xl:col-span-5 space-y-5">
-          {/* Verification Snapshot */}
-          <div className="bg-white border border-[#E4E6E1] rounded-lg overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#E4E6E1] flex items-center justify-between">
-              <h2 className="font-display text-base font-semibold text-[#0B1A30]">
-                Verification Queue
-              </h2>
-              <ClipboardCheck className="w-4 h-4 text-[#1155CC]" />
-            </div>
-            <div className="divide-y divide-[#E4E6E1]">
-              {workload.pendingProps.slice(0, 4).map((p) => (
-                <div key={p.id} className="px-5 py-3.5 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[#0B1A30] truncate">{p.title}</div>
-                    <div className="text-xs text-[#5A687A]">
-                      {p.host.name} · {p.locality}
-                    </div>
-                  </div>
-                  <StatusChip
-                    label={p.approvalStatus.replace(/_/g, ' ')}
-                    tone={approvalTone(p.approvalStatus)}
-                  />
-                </div>
-              ))}
-              {workload.pendingProps.length === 0 && (
-                <div className="p-6 text-center text-xs text-[#5A687A] flex items-center justify-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-[#16A34A]" />
-                  <span>All submitted properties are verified.</span>
-                </div>
-              )}
-            </div>
+        <div className="xl:col-span-5 bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-[#E4E6E1] flex items-center justify-between">
+            <h2 className="font-display text-base font-semibold text-[#0B1A30]">
+              Verification Queue
+            </h2>
+            <button
+              type="button"
+              onClick={() => navigate('property_verification')}
+              className="text-xs font-medium text-[#1155CC] hover:underline cursor-pointer"
+            >
+              Review ({workload.pendingProps.length})
+            </button>
           </div>
-
-          {/* Inventory Vertical Mix */}
-          <div className="bg-white border border-[#E4E6E1] rounded-lg p-5 space-y-3.5">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-base font-semibold text-[#0B1A30]">
-                Marketplace Supply Mix
-              </h2>
-              <span className="font-mono text-xs tabular-nums text-[#5A687A]">
-                {properties.length} listings
-              </span>
-            </div>
-            <div className="space-y-2.5">
-              {verticals.map((v) => (
-                <div key={v.label} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-[#334155] font-medium">{v.label}</span>
-                    <span className="font-mono tabular-nums font-semibold text-[#0B1A30]">
-                      {v.count}
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full rounded-full bg-[#F3F2EC] overflow-hidden">
-                    <div
-                      className={`h-full rounded-full ${v.color}`}
-                      style={{ width: `${Math.round((v.count / maxVertical) * 100)}%` }}
-                    />
+          <div className="divide-y divide-[#E4E6E1]">
+            {workload.pendingProps.slice(0, 4).map((p) => (
+              <div key={p.id} className="px-5 py-3.5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold text-[#0B1A30] truncate">{p.title}</div>
+                  <div className="text-xs text-[#5A687A] mt-0.5">
+                    {p.host.name} · {p.locality}
                   </div>
                 </div>
-              ))}
-            </div>
+                <StatusChip
+                  label={p.approvalStatus.replace(/_/g, ' ')}
+                  tone={approvalTone(p.approvalStatus)}
+                />
+              </div>
+            ))}
+            {workload.pendingProps.length === 0 && (
+              <div className="p-6 text-center text-xs text-[#5A687A] flex items-center justify-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-[#16A34A]" />
+                <span>All submitted properties are verified.</span>
+              </div>
+            )}
           </div>
         </div>
       </div>

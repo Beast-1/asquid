@@ -11,7 +11,7 @@ import { CATEGORY_LABELS, type PropertyCategory } from '../../types/property';
 export function ListSpaceSheet() {
   const navigate = useNavigate();
   const { listSpaceOpen, setListSpaceOpen, listSpaceIntent } = useMarketplace();
-  const { switchDemoRole } = useEcosystem();
+  const { actor } = useEcosystem();
   const [hostName, setHostName] = useState('');
   const [locality, setLocality] = useState('Gangtok (Deorali)');
   const [category, setCategory] = useState<PropertyCategory>('homestay');
@@ -77,14 +77,23 @@ export function ListSpaceSheet() {
           </p>
           <button
             type="button"
-            onClick={async () => {
-              await switchDemoRole('owner');
+            onClick={() => {
               setListSpaceOpen(false);
-              navigate('/dashboard?tab=submit');
+              if (actor && (actor.role === 'owner' || actor.role === 'admin' || actor.role === 'sales_agent')) {
+                navigate('/dashboard?tab=submit');
+              } else {
+                navigate('/login', {
+                  state: { from: '/dashboard?tab=submit', defaultMode: 'register', defaultRole: 'owner' },
+                });
+              }
             }}
             className="w-full mt-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#0B1A30] bg-[#00D4FF] hover:bg-white rounded-lg transition-colors cursor-pointer"
           >
-            <span>Open Owner Dashboard → Submit Property</span>
+            <span>
+              {actor?.role === 'owner' || actor?.role === 'admin'
+                ? 'Open Owner Dashboard → Submit Property'
+                : 'Sign In as Property Owner → Submit Property'}
+            </span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

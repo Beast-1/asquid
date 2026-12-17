@@ -3,6 +3,7 @@ import type {
   CrmEnquiryLead,
   CrmLeadStage,
   DealRecord,
+  EcosystemUser,
   ListingWorkflowType,
   ManagedProperty,
   SupportTicket,
@@ -11,23 +12,17 @@ import type {
 } from '../types/ecosystem';
 import { getSessionKey } from './api';
 
-const ACTIVE_USER_KEY = 'azuresquid_demo_user_id_v1';
 const RECENTLY_VIEWED_KEY = 'azuresquid_recently_viewed_v1';
 
-export function getActiveDemoUserId(): string {
-  try {
-    return localStorage.getItem(ACTIVE_USER_KEY) || 'usr-cust-1';
-  } catch {
-    return 'usr-cust-1';
-  }
+// Held strictly in JS memory (never localStorage or sessionStorage)
+let inMemoryAuthToken: string | null = null;
+
+export function setInMemoryAuthToken(token: string | null): void {
+  inMemoryAuthToken = token;
 }
 
-export function setActiveDemoUserId(userId: string): void {
-  try {
-    localStorage.setItem(ACTIVE_USER_KEY, userId);
-  } catch {
-    // ignore storage errors
-  }
+export function getInMemoryAuthToken(): string | null {
+  return inMemoryAuthToken;
 }
 
 export function getRecentlyViewedIds(): string[] {
@@ -48,26 +43,188 @@ export function recordRecentlyViewedId(listingId: string): void {
   }
 }
 
-function authHeaders(actorId?: string, actorRole?: UserRole): HeadersInit {
+function authHeaders(): HeadersInit {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    'x-asquid-user-id': actorId || getActiveDemoUserId(),
+    'X-Requested-With': 'XMLHttpRequest',
   };
-  if (actorRole) {
-    headers['x-asquid-role'] = actorRole;
+  if (inMemoryAuthToken) {
+    headers.Authorization = `Bearer ${inMemoryAuthToken}`;
   }
   return headers;
 }
 
-export async function apiFetchWorkspaceBootstrap(
-  actorId?: string
-): Promise<WorkspaceBootstrapPayload> {
-  const sessionKey = encodeURIComponent(getSessionKey());
-  const res = await fetch(`/api/workspace/bootstrap?sessionKey=${sessionKey}`, {
-    headers: authHeaders(actorId),
+export interface AuthMeResponse {
+  authenticated: boolean;
+  user: EcosystemUser | null;
+  needsAdminSetup: boolean;
+  passcodeConfigured: boolean;
+  teamMembers?: Array<{
+    id: string;
+    name: string;
+    email: string;
+    role: UserRole;
+    title: string;
+  }>;
+}
+
+export async function apiFetchAuthMe(): Promise<AuthMeResponse> {
+  const res = await fetch('/api/auth/me', {
+    headers: authHeaders(),
+    credentials: 'include',
   });
   if (!res.ok) {
-    throw new Error('Failed to load workspace');
+    throw new Error('Could not verify authentication status');
+  }
+  return (await res.json()) as AuthMeResponse;
+}
+
+export async function apiLogin(payload: {
+  email: string;
+  password?: string;
+  passcode?: string;
+}): Promise<{ token: string; user: EcosystemUser }> {
+  const res = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: authHeaders(),
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error || 'Sign in failed');
+  }
+  const data = (await res.json()) as { token: string; user: EcosystemUser };
+  setInMemoryAuthToken(data.token);
+  return data;
+}
+
+export async function apiRegister(payload: {
+  name: string;
+  email: string;
+  phone: string;
+  town: string;
+  role: 'customer' | 'owner';
+  password: string;
+}): Promise<{ token: string; user: EcosystemUser }> {
+  const res = await fetch('/api/auth/register', {
+    method: 'POST',
+    headers: authHeaders(),
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error || 'Could not create account');
+  }
+  const data = (await res.json()) as { token: string; user: EcosystemUser };
+  setInMemoryAuthToken(data.token);
+  return data;
+}
+
+export async function apiClaimAdmin(payload: {
+  userId: string;
+  password: string;
+  partnerPassword?: string;
+}): Promise<{ token: string; user: EcosystemUser }> {
+  const res = await fetch('/api/auth/claim-admin', {
+    method: 'POST',
+    headers: authHeaders(),
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error || 'Could not complete team setup');
+  }
+  const data = (await res.json()) as { token: string; user: EcosystemUser };
+  setInMemoryAuthToken(data.token);
+  return data;
+}
+
+export async function apiLogout(): Promise<void> {
+  try {
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      headers: authHeaders(),
+      credentials: 'include',
+    });
+  } finally {
+    setInMemoryAuthToken(null);
+  }
+}
+
+export async function apiUpdateProfile(payload: {
+  name?: string;
+  phone?: string;
+  town?: string;
+  title?: string;
+}): Promise<EcosystemUser> {
+  const res = await fetch('/api/auth/profile', {
+    method: 'PATCH',
+    headers: authHeaders(),
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error || 'Could not update profile');
+  }
+  const data = (await res.json()) as { user: EcosystemUser };
+  return data.user;
+}
+
+export async function apiChangePassword(payload: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<{ token: string; user: EcosystemUser }> {
+  const res = await fetch('/api/auth/change-password', {
+    method: 'POST',
+    headers: authHeaders(),
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error || 'Could not update password');
+  }
+  const data = (await res.json()) as { token: string; user: EcosystemUser };
+  setInMemoryAuthToken(data.token);
+  return data;
+}
+
+export async function apiAdminUpdateUser(
+  userId: string,
+  payload: {
+    active?: boolean;
+    kycStatus?: 'verified' | 'pending' | 'rejected';
+    role?: UserRole;
+    newPassword?: string;
+  }
+): Promise<EcosystemUser> {
+  const res = await fetch(`/api/workspace/users/${encodeURIComponent(userId)}`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error || 'Could not update user governance');
+  }
+  const data = (await res.json()) as { user: EcosystemUser };
+  return data.user;
+}
+
+export async function apiFetchWorkspaceBootstrap(): Promise<WorkspaceBootstrapPayload> {
+  const sessionKey = encodeURIComponent(getSessionKey());
+  const res = await fetch(`/api/workspace/bootstrap?sessionKey=${sessionKey}`, {
+    headers: authHeaders(),
+    credentials: 'include',
+  });
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error || 'Failed to load workspace');
   }
   return (await res.json()) as WorkspaceBootstrapPayload;
 }
@@ -85,6 +242,7 @@ export async function apiCreateManagedEnquiry(payload: {
   const res = await fetch('/api/enquiries', {
     method: 'POST',
     headers: authHeaders(),
+    credentials: 'include',
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
@@ -116,6 +274,7 @@ export async function apiSubmitOwnerProperty(payload: {
   const res = await fetch('/api/workspace/properties/submit', {
     method: 'POST',
     headers: authHeaders(),
+    credentials: 'include',
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
@@ -139,6 +298,7 @@ export async function apiOwnerPropertyAction(
   const res = await fetch(`/api/workspace/properties/${encodeURIComponent(propertyId)}/owner-update`, {
     method: 'PATCH',
     headers: authHeaders(),
+    credentials: 'include',
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
@@ -159,6 +319,7 @@ export async function apiOwnerRespondToVisit(
     {
       method: 'PATCH',
       headers: authHeaders(),
+      credentials: 'include',
       body: JSON.stringify({ decision, ownerNote }),
     }
   );
@@ -188,6 +349,7 @@ export async function apiVerifyPropertyAction(
   const res = await fetch(`/api/workspace/verifications/${encodeURIComponent(propertyId)}`, {
     method: 'PATCH',
     headers: authHeaders(),
+    credentials: 'include',
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
@@ -202,6 +364,7 @@ export async function apiAssignLead(leadId: string, agentId: string): Promise<Cr
   const res = await fetch(`/api/workspace/leads/${encodeURIComponent(leadId)}/assign`, {
     method: 'PATCH',
     headers: authHeaders(),
+    credentials: 'include',
     body: JSON.stringify({ agentId }),
   });
   if (!res.ok) {
@@ -219,6 +382,7 @@ export async function apiUpdateLeadStage(
   const res = await fetch(`/api/workspace/leads/${encodeURIComponent(leadId)}/stage`, {
     method: 'PATCH',
     headers: authHeaders(),
+    credentials: 'include',
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
@@ -237,6 +401,7 @@ export async function apiAddLeadNote(
   const res = await fetch(`/api/workspace/leads/${encodeURIComponent(leadId)}/notes`, {
     method: 'POST',
     headers: authHeaders(),
+    credentials: 'include',
     body: JSON.stringify({ kind, summary }),
   });
   if (!res.ok) {
@@ -257,6 +422,7 @@ export async function apiScheduleVisit(payload: {
   const res = await fetch('/api/workspace/appointments', {
     method: 'POST',
     headers: authHeaders(),
+    credentials: 'include',
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
@@ -274,6 +440,7 @@ export async function apiUpdateDealPayment(
   const res = await fetch(`/api/workspace/deals/${encodeURIComponent(dealId)}`, {
     method: 'PATCH',
     headers: authHeaders(),
+    credentials: 'include',
     body: JSON.stringify({ paymentStatus }),
   });
   if (!res.ok) {
@@ -291,6 +458,7 @@ export async function apiCreateSupportTicket(
   const res = await fetch('/api/workspace/tickets', {
     method: 'POST',
     headers: authHeaders(),
+    credentials: 'include',
     body: JSON.stringify({ subject, message }),
   });
   if (!res.ok) {
@@ -310,6 +478,7 @@ export async function apiAssignVerification(
     {
       method: 'PATCH',
       headers: authHeaders(),
+      credentials: 'include',
       body: JSON.stringify({ operatorId }),
     }
   );
@@ -328,6 +497,7 @@ export async function apiUpdateSupportTicket(
   const res = await fetch(`/api/workspace/tickets/${encodeURIComponent(ticketId)}`, {
     method: 'PATCH',
     headers: authHeaders(),
+    credentials: 'include',
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
@@ -342,5 +512,6 @@ export async function apiMarkNotificationsRead(): Promise<void> {
   await fetch('/api/workspace/notifications/read', {
     method: 'POST',
     headers: authHeaders(),
+    credentials: 'include',
   });
 }

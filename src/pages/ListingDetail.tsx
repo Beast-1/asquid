@@ -85,7 +85,7 @@ export function ListingDetail() {
     setNotFound(false);
     setSubmittedLead(null);
     setLeadError('');
-    if (actor.role === 'customer' && !leadName) {
+    if (actor?.role === 'customer' && !leadName) {
       setLeadName(actor.name);
     }
 
@@ -168,7 +168,7 @@ export function ListingDetail() {
       const lead = await apiCreateManagedEnquiry({
         listingId: listing.id,
         guestName: leadName.trim(),
-        guestWhatsapp: actor.role === 'customer' ? actor.phone : '',
+        guestWhatsapp: actor?.role === 'customer' ? actor.phone : '',
         inquiryType: leadType,
         checkInDate: leadCheckIn,
         durationLabel: listing.minimumStay,

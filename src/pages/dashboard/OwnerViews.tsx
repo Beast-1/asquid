@@ -1,5 +1,17 @@
 import { useState, type FormEvent } from 'react';
-import { Bell, CalendarCheck2, CheckCircle2, FileCheck2, Lock, Plus, ShieldCheck } from 'lucide-react';
+import {
+  Bell,
+  Building2,
+  Calendar,
+  CalendarCheck2,
+  CheckCircle2,
+  Clock,
+  FileCheck2,
+  Lock,
+  MessageSquare,
+  Plus,
+  ShieldCheck,
+} from 'lucide-react';
 import { useEcosystem } from '../../context/EcosystemContext';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { formatListingRateLine } from '../../lib/api';
@@ -12,7 +24,15 @@ import {
 import { SIKKIM_CLUSTERS } from '../../data/sikkimLocations';
 import type { ListingWorkflowType } from '../../types/ecosystem';
 import type { SikkimClusterId } from '../../types/property';
-import { approvalTone, KpiTile, SectionHeader, StatusChip } from './DashboardShared';
+import {
+  approvalTone,
+  ChangePasswordCard,
+  DashboardEmptyState,
+  KpiTile,
+  PropertyThumb,
+  SectionHeader,
+  StatusChip,
+} from './DashboardShared';
 
 export type OwnerTabId =
   | 'overview'
@@ -32,8 +52,16 @@ export function OwnerViews({
   activeTab: OwnerTabId;
   onSelectTab: (tab: OwnerTabId) => void;
 }) {
-  const { actor, workspace, refreshWorkspace } = useEcosystem();
+  const { actor: maybeActor, workspace, refreshWorkspace, updateProfile } = useEcosystem();
   const { refreshMarketplace } = useMarketplace();
+  const [ownerName, setOwnerName] = useState(maybeActor?.name ?? '');
+  const [ownerPhone, setOwnerPhone] = useState(maybeActor?.phone ?? '');
+  const [ownerTown, setOwnerTown] = useState(maybeActor?.town ?? '');
+  const [settingsBusy, setSettingsBusy] = useState(false);
+  const [settingsSaved, setSettingsSaved] = useState('');
+
+  if (!maybeActor) return null;
+  const actor = maybeActor;
 
   const ownerData = workspace?.ownerData;
   const propRows = ownerData?.properties ?? [];
@@ -64,7 +92,9 @@ export function OwnerViews({
   const [pgFoodIncluded, setPgFoodIncluded] = useState(true);
   const [pgGenderPreference, setPgGenderPreference] = useState<'Co-living' | 'Boys' | 'Girls'>('Co-living');
   // Sale specialized fields
-  const [saleOwnershipType, setSaleOwnershipType] = useState<'Freehold' | 'Sikkim Subject / Parja' | 'Leasehold'>('Sikkim Subject / Parja');
+  const [saleOwnershipType, setSaleOwnershipType] = useState<
+    'Freehold' | 'Sikkim Subject / Parja' | 'Leasehold'
+  >('Sikkim Subject / Parja');
   const [plotSizeLabel, setPlotSizeLabel] = useState('5.0 Decimals');
 
   const [submitBusy, setSubmitBusy] = useState(false);
@@ -111,7 +141,12 @@ export function OwnerViews({
     }
   }
 
-  async function handleBedDelta(propertyId: string, currentOccupied: number, totalBeds: number, delta: number) {
+  async function handleBedDelta(
+    propertyId: string,
+    currentOccupied: number,
+    totalBeds: number,
+    delta: number
+  ) {
     setActionBusyId(propertyId);
     try {
       const next = Math.min(totalBeds, Math.max(0, currentOccupied + delta));
@@ -179,13 +214,13 @@ export function OwnerViews({
       <div className="space-y-6">
         <SectionHeader
           eyebrow="Owner Inventory & PG Console"
-          title={`Inventory Control · ${actor.name}`}
-          subtitle="Manage submitted listings, PG bed availability, and Asquid-coordinated visit slots. Customer contact data stays protected inside Asquid CRM."
+          title={`Portfolio Control · ${actor.name}`}
+          subtitle="Manage submitted listings, PG bed availability, and coordinated visit slots. Customer contact data remains private inside Asquid CRM."
           action={
             <button
               type="button"
               onClick={() => onSelectTab('submit')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0B1A30] hover:bg-[#1155CC] rounded-lg cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#0B1A30] hover:bg-[#1155CC] rounded-lg cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Submit New Property</span>
@@ -193,119 +228,228 @@ export function OwnerViews({
           }
         />
 
-        {/* Exact 6 Owner overview widgets from spec */}
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3.5">
-          <KpiTile label="Total properties submitted" value={metrics.totalSubmitted} />
-          <KpiTile label="Active properties" value={metrics.activeCount} hint="Live on public marketplace" />
+        {/* 6 Owner KPIs */}
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
+          <KpiTile
+            label="Total properties submitted"
+            value={metrics.totalSubmitted}
+            icon={<Building2 className="w-4 h-4" />}
+          />
+          <KpiTile
+            label="Active properties"
+            value={metrics.activeCount}
+            hint="Live on public marketplace"
+            accent="green"
+            icon={<CheckCircle2 className="w-4 h-4" />}
+          />
           <KpiTile
             label="Pending verification"
             value={metrics.pendingVerificationCount}
             hint="In Verification / Admin review"
+            accent="amber"
+            icon={<Clock className="w-4 h-4" />}
           />
-          <KpiTile label="Inactive / rented / sold" value={metrics.inactiveOrClosedCount} />
+          <KpiTile
+            label="Inactive / rented / sold"
+            value={metrics.inactiveOrClosedCount}
+            hint="Paused or closed inventory"
+          />
           <KpiTile
             label="Total property enquiries"
             value={metrics.totalEnquiriesAggregate}
-            hint="Aggregate count only · Managed by Asquid"
+            hint="Aggregate count · Managed by Asquid"
+            accent="blue"
+            icon={<MessageSquare className="w-4 h-4" />}
           />
           <KpiTile
             label="Upcoming visits"
             value={metrics.upcomingVisitsCount}
             hint="Coordinated visit slots"
+            icon={<Calendar className="w-4 h-4" />}
           />
         </div>
 
-        {/* Privacy boundary notice + Pending Visit Requests */}
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-          <div className="xl:col-span-7 bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
-            <div className="px-4 py-3.5 border-b border-[#E4E6E1] flex items-center justify-between">
-              <h2 className="font-display text-base font-semibold text-[#0B1A30]">
-                Visit Requests (Limited Slot Details)
-              </h2>
-              <button
-                type="button"
-                onClick={() => onSelectTab('visits')}
-                className="text-xs font-semibold text-[#1155CC] hover:underline cursor-pointer"
-              >
-                Manage all
-              </button>
+          {/* Left Column: Visit Requests + Portfolio Snapshot */}
+          <div className="xl:col-span-7 space-y-5">
+            <div className="bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#E4E6E1] flex items-center justify-between">
+                <h2 className="font-display text-base font-semibold text-[#0B1A30]">
+                  Visit Requests
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => onSelectTab('visits')}
+                  className="text-xs font-semibold text-[#1155CC] hover:underline cursor-pointer"
+                >
+                  Manage all
+                </button>
+              </div>
+              {visitRequests.length === 0 ? (
+                <div className="p-6 text-xs text-[#5A687A]">No visit requests queued yet.</div>
+              ) : (
+                <div className="divide-y divide-[#E4E6E1]">
+                  {visitRequests.map((vr) => (
+                    <div
+                      key={vr.id}
+                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-semibold text-[#1155CC]">
+                            {vr.enquiryCode}
+                          </span>
+                          <StatusChip
+                            label={vr.status.replace('_', ' ')}
+                            tone={vr.status === 'confirmed' ? 'green' : 'amber'}
+                          />
+                        </div>
+                        <div className="text-sm font-semibold text-[#0B1A30] mt-1 truncate">
+                          {vr.propertyTitle}
+                        </div>
+                        <div className="text-xs text-[#5A687A] font-mono tabular-nums mt-0.5">
+                          {vr.proposedDate} · {vr.proposedSlot}
+                        </div>
+                      </div>
+
+                      {vr.status === 'pending_owner' && (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            disabled={actionBusyId === vr.id}
+                            onClick={() => handleVisitDecision(vr.id, 'confirm')}
+                            className="px-3 py-1.5 text-xs font-semibold text-white bg-[#16A34A] hover:bg-[#15803D] rounded-lg cursor-pointer"
+                          >
+                            Confirm Slot
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actionBusyId === vr.id}
+                            onClick={() => handleVisitDecision(vr.id, 'reschedule')}
+                            className="px-3 py-1.5 text-xs font-medium text-[#0B1A30] border border-[#E4E6E1] hover:border-[#D97706] rounded-lg cursor-pointer"
+                          >
+                            Reschedule
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-            {visitRequests.length === 0 ? (
-              <div className="p-6 text-xs text-[#5A687A]">No visit requests queued yet.</div>
-            ) : (
+
+            <div className="bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#E4E6E1] flex items-center justify-between">
+                <h2 className="font-display text-base font-semibold text-[#0B1A30]">
+                  Submitted Listings
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => onSelectTab('properties')}
+                  className="text-xs font-semibold text-[#1155CC] hover:underline cursor-pointer"
+                >
+                  All listings ({propRows.length})
+                </button>
+              </div>
+              {propRows.length === 0 ? (
+                <div className="p-6 text-xs text-[#5A687A]">
+                  Submit your first property to begin verification.
+                </div>
+              ) : (
+                <div className="divide-y divide-[#E4E6E1]">
+                  {propRows.slice(0, 4).map(({ property, aggregateEnquiriesCount }) => (
+                    <div
+                      key={property.id}
+                      className="p-4 flex items-center justify-between gap-3 hover:bg-[#FAFAF7]"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <PropertyThumb src={property.imageUrl} alt={property.title} />
+                        <div className="min-w-0">
+                          <div className="text-sm font-semibold text-[#0B1A30] truncate">
+                            {property.title}
+                          </div>
+                          <div className="text-xs text-[#5A687A]">
+                            {property.locality} ·{' '}
+                            <span className="font-mono tabular-nums">
+                              {formatListingRateLine(property.rate, property.cadence)}
+                            </span>{' '}
+                            · {aggregateEnquiriesCount} enquiries
+                          </div>
+                        </div>
+                      </div>
+                      <StatusChip
+                        label={property.approvalStatus.replace(/_/g, ' ')}
+                        tone={approvalTone(property.approvalStatus)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right Column: Privacy Boundary & Document Readiness */}
+          <div className="xl:col-span-5 space-y-5">
+            <div className="bg-white border border-[#E4E6E1] rounded-xl p-5 space-y-3.5">
+              <div className="flex items-center gap-2 text-sm font-semibold text-[#0B1A30]">
+                <Lock className="w-4 h-4 text-[#1155CC]" />
+                <span>Owner Data Boundary</span>
+              </div>
+              <p className="text-xs text-[#5A687A] leading-relaxed">
+                Owners control property inventory, PG bed occupancy, and visit confirmations—without access to the customer database, customer phone numbers, or internal agent notes.
+              </p>
+              <ul className="space-y-2 text-xs text-[#334155] border-t border-[#E4E6E1] pt-3">
+                <li className="flex justify-between">
+                  <span>Submit / Upload Media</span>
+                  <strong className="text-[#15803D]">Allowed</strong>
+                </li>
+                <li className="flex justify-between">
+                  <span>Edit Details / Availability</span>
+                  <strong className="text-[#B45309]">Subject to approval</strong>
+                </li>
+                <li className="flex justify-between">
+                  <span>Mark Rented / Sold / Remove</span>
+                  <strong className="text-[#B45309]">Request change</strong>
+                </li>
+                <li className="flex justify-between">
+                  <span>Customer Phone / CRM Notes</span>
+                  <strong className="text-[#B91C1C]">Restricted</strong>
+                </li>
+              </ul>
+            </div>
+
+            <div className="bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#E4E6E1] flex items-center justify-between">
+                <h2 className="font-display text-base font-semibold text-[#0B1A30]">
+                  Document Verification
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => onSelectTab('documents')}
+                  className="text-xs font-semibold text-[#1155CC] hover:underline cursor-pointer"
+                >
+                  Inspect all
+                </button>
+              </div>
               <div className="divide-y divide-[#E4E6E1]">
-                {visitRequests.map((vr) => (
-                  <div key={vr.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-[#1155CC]">
-                          {vr.enquiryCode}
-                        </span>
-                        <StatusChip
-                          label={vr.status.replace('_', ' ')}
-                          tone={vr.status === 'confirmed' ? 'green' : 'amber'}
-                        />
+                {propRows.slice(0, 3).map(({ property }) => (
+                  <div key={property.id} className="p-4 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[#0B1A30] truncate">
+                        {property.title}
                       </div>
-                      <div className="text-sm font-semibold text-[#0B1A30] mt-0.5">
-                        {vr.propertyTitle}
-                      </div>
-                      <div className="text-xs text-[#5A687A] font-mono tabular-nums">
-                        Proposed: {vr.proposedDate} · {vr.proposedSlot}
+                      <div className="text-[11px] font-mono text-[#5A687A] truncate mt-0.5">
+                        {property.verification.docReference}
                       </div>
                     </div>
-
-                    {vr.status === 'pending_owner' && (
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          disabled={actionBusyId === vr.id}
-                          onClick={() => handleVisitDecision(vr.id, 'confirm')}
-                          className="px-3 py-1.5 text-xs font-semibold text-white bg-[#16A34A] hover:bg-[#15803D] rounded-lg cursor-pointer"
-                        >
-                          Confirm Slot
-                        </button>
-                        <button
-                          type="button"
-                          disabled={actionBusyId === vr.id}
-                          onClick={() => handleVisitDecision(vr.id, 'reschedule')}
-                          className="px-3 py-1.5 text-xs font-medium text-[#0B1A30] border border-[#E4E6E1] hover:border-[#D97706] rounded-lg cursor-pointer"
-                        >
-                          Reschedule
-                        </button>
-                      </div>
-                    )}
+                    <StatusChip
+                      label={`Docs ${property.verification.ownershipDocStatus}`}
+                      tone={property.verification.ownershipDocStatus === 'verified' ? 'green' : 'amber'}
+                    />
                   </div>
                 ))}
               </div>
-            )}
-          </div>
-
-          <div className="xl:col-span-5 bg-white border border-[#E4E6E1] rounded-xl p-5 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#0B1A30]">
-              <Lock className="w-4 h-4 text-[#1155CC]" />
-              <span>Owner Data Boundary</span>
             </div>
-            <p className="text-xs text-[#5A687A] leading-relaxed">
-              Owners control property inventory, PG bed occupancy, and visit confirmations—without access to the customer database, customer phone numbers, or internal agent lead notes.
-            </p>
-            <ul className="space-y-1.5 text-xs text-[#334155] border-t border-[#E4E6E1] pt-3">
-              <li className="flex justify-between">
-                <span>Submit / Upload Media</span>
-                <strong className="text-[#15803D]">Allowed</strong>
-              </li>
-              <li className="flex justify-between">
-                <span>Edit Details / Availability</span>
-                <strong className="text-[#B45309]">Subject to approval</strong>
-              </li>
-              <li className="flex justify-between">
-                <span>Mark Rented / Sold / Remove</span>
-                <strong className="text-[#B45309]">Request change</strong>
-              </li>
-              <li className="flex justify-between">
-                <span>Customer Phone / CRM Notes</span>
-                <strong className="text-[#B91C1C]">Restricted</strong>
-              </li>
-            </ul>
           </div>
         </div>
       </div>
@@ -321,10 +465,13 @@ export function OwnerViews({
           subtitle="Listings enter Asquid Verification first before becoming publicly discoverable on the marketplace."
         />
 
-        <form onSubmit={handleSubmitProperty} className="bg-white border border-[#E4E6E1] rounded-xl p-5 sm:p-6 space-y-4">
+        <form
+          onSubmit={handleSubmitProperty}
+          className="bg-white border border-[#E4E6E1] rounded-xl p-5 sm:p-6 space-y-5"
+        >
           <div>
-            <label className="block text-xs font-semibold text-[#0B1A30] mb-1.5">
-              Property Category (Shared Properties Schema)
+            <label className="block text-xs font-semibold text-[#0B1A30] mb-2">
+              Property Category
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {(
@@ -339,7 +486,7 @@ export function OwnerViews({
                   key={opt.id}
                   type="button"
                   onClick={() => setListingType(opt.id)}
-                  className={`py-2 px-3 rounded-lg border text-xs font-semibold cursor-pointer ${
+                  className={`py-2 px-3 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
                     listingType === opt.id
                       ? 'bg-[#0B1A30] text-white border-[#0B1A30]'
                       : 'bg-[#FAFAF7] text-[#334155] border-[#E4E6E1] hover:border-[#0088FF]'
@@ -455,14 +602,18 @@ export function OwnerViews({
                   min={1}
                   value={pgTotalBeds}
                   onChange={(e) => setPgTotalBeds(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono bg-white border border-[#E4E6E1] rounded-lg"
+                  className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-[#E4E6E1] rounded-lg"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#5A687A] mb-1">Gender Preference</label>
+                <label className="block text-xs font-medium text-[#5A687A] mb-1">
+                  Gender Preference
+                </label>
                 <select
                   value={pgGenderPreference}
-                  onChange={(e) => setPgGenderPreference(e.target.value as 'Co-living' | 'Boys' | 'Girls')}
+                  onChange={(e) =>
+                    setPgGenderPreference(e.target.value as 'Co-living' | 'Boys' | 'Girls')
+                  }
                   className="w-full px-3 py-2 text-sm bg-white border border-[#E4E6E1] rounded-lg"
                 >
                   <option value="Co-living">Co-living</option>
@@ -484,7 +635,9 @@ export function OwnerViews({
           {listingType === 'sale' && (
             <div className="p-4 rounded-xl bg-[#FAFAF7] border border-[#E4E6E1] grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-medium text-[#5A687A] mb-1">Ownership Type</label>
+                <label className="block text-xs font-medium text-[#5A687A] mb-1">
+                  Ownership Type
+                </label>
                 <select
                   value={saleOwnershipType}
                   onChange={(e) =>
@@ -500,7 +653,9 @@ export function OwnerViews({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#5A687A] mb-1">Capacity / Highlights</label>
+                <label className="block text-xs font-medium text-[#5A687A] mb-1">
+                  Capacity / Highlights
+                </label>
                 <input
                   type="text"
                   value={capacityLabel}
@@ -513,7 +668,7 @@ export function OwnerViews({
 
           <div>
             <label className="block text-xs font-medium text-[#5A687A] mb-1">
-              Ownership / Authorization Document Ref (for Verification Agent)
+              Ownership / Authorization Document Ref
             </label>
             <input
               type="text"
@@ -546,7 +701,7 @@ export function OwnerViews({
           <button
             type="submit"
             disabled={submitBusy}
-            className="px-5 py-2.5 text-sm font-semibold text-white bg-[#0B1A30] hover:bg-[#1155CC] rounded-lg cursor-pointer"
+            className="px-5 py-2.5 text-xs font-semibold text-white bg-[#0B1A30] hover:bg-[#1155CC] rounded-lg cursor-pointer transition-colors"
           >
             {submitBusy ? 'Submitting to Verification Queue...' : 'Submit Property for Verification'}
           </button>
@@ -560,109 +715,133 @@ export function OwnerViews({
       <div className="space-y-5">
         <SectionHeader
           eyebrow="Inventory"
-          title={activeTab === 'status' ? 'Listing Status & Reapproval Queue' : 'My Properties'}
+          title={activeTab === 'status' ? 'Verification Status & Reapproval' : 'My Properties'}
           subtitle="Edits and rented/sold changes are reviewed by Asquid Operations to maintain verified accuracy."
           action={
             <button
               type="button"
               onClick={() => onSelectTab('submit')}
-              className="px-3.5 py-2 text-xs font-semibold text-white bg-[#0B1A30] rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#0B1A30] hover:bg-[#1155CC] rounded-lg cursor-pointer whitespace-nowrap"
             >
-              + Add Property
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Property</span>
             </button>
           }
         />
 
-        <div className="bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] text-[11px] font-mono uppercase tracking-wider text-[#5A687A]">
-                  <th className="py-2.5 px-4">Property</th>
-                  <th className="py-2.5 px-4">Type</th>
-                  <th className="py-2.5 px-4">Price</th>
-                  <th className="py-2.5 px-4">Approval Status</th>
-                  <th className="py-2.5 px-4 text-right">Enquiries (Agg.)</th>
-                  <th className="py-2.5 px-4">Owner Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E4E6E1]">
-                {propRows.map(({ property, aggregateEnquiriesCount }) => (
-                  <tr key={property.id} className="hover:bg-[#FAFAF7] align-top">
-                    <td className="py-3 px-4">
-                      <div className="font-semibold text-[#0B1A30]">{property.title}</div>
-                      <div className="text-xs text-[#5A687A]">{property.locality}</div>
-                      {property.pendingEditSummary && (
-                        <div className="mt-1 text-[11px] text-[#B45309]">
-                          Pending edit: {property.pendingEditSummary}
-                        </div>
-                      )}
-                      {property.pendingStatusRequest && (
-                        <div className="mt-1 text-[11px] text-[#1155CC]">
-                          Requested: {property.pendingStatusRequest}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 uppercase font-mono text-xs text-[#5A687A]">
-                      {property.listingType}
-                    </td>
-                    <td className="py-3 px-4 font-mono text-xs font-semibold tabular-nums">
-                      {formatListingRateLine(property.rate, property.cadence)}
-                    </td>
-                    <td className="py-3 px-4">
-                      <StatusChip
-                        label={property.approvalStatus.replace(/_/g, ' ')}
-                        tone={approvalTone(property.approvalStatus)}
-                      />
-                    </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold">
-                      {aggregateEnquiriesCount}
-                    </td>
-                    <td className="py-3 px-4 space-y-2 min-w-[230px]">
-                      <div className="flex flex-wrap gap-1.5">
-                        <button
-                          type="button"
-                          disabled={actionBusyId === property.id}
-                          onClick={() => handleStatusRequest(property.id, 'Rented / Sold')}
-                          className="px-2.5 py-1 text-[11px] font-medium border border-[#E4E6E1] hover:border-[#0088FF] rounded-md cursor-pointer"
-                        >
-                          Request Rented/Sold
-                        </button>
-                        <button
-                          type="button"
-                          disabled={actionBusyId === property.id}
-                          onClick={() => handleStatusRequest(property.id, 'Remove Listing')}
-                          className="px-2.5 py-1 text-[11px] font-medium text-[#B91C1C] border border-[#E4E6E1] hover:border-[#DC2626] rounded-md cursor-pointer"
-                        >
-                          Request Removal
-                        </button>
-                      </div>
-                      <div className="flex gap-1.5">
-                        <input
-                          type="text"
-                          value={editDrafts[property.id] || ''}
-                          onChange={(e) =>
-                            setEditDrafts((prev) => ({ ...prev, [property.id]: e.target.value }))
-                          }
-                          placeholder="Request detail edit..."
-                          className="flex-1 px-2.5 py-1 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-md"
-                        />
-                        <button
-                          type="button"
-                          disabled={actionBusyId === property.id}
-                          onClick={() => handleEditRequest(property.id)}
-                          className="px-2.5 py-1 text-[11px] font-semibold bg-[#0B1A30] text-white rounded-md cursor-pointer"
-                        >
-                          Send
-                        </button>
-                      </div>
-                    </td>
+        {propRows.length === 0 ? (
+          <DashboardEmptyState
+            title="No properties submitted yet"
+            description="Add a homestay, monthly rental, PG, or plot to begin verification."
+            action={
+              <button
+                type="button"
+                onClick={() => onSelectTab('submit')}
+                className="px-4 py-2 text-xs font-semibold text-white bg-[#0B1A30] rounded-lg cursor-pointer"
+              >
+                Submit Property
+              </button>
+            }
+          />
+        ) : (
+          <div className="bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] text-xs font-medium text-[#5A687A]">
+                    <th className="py-3 px-4">Property</th>
+                    <th className="py-3 px-4">Type</th>
+                    <th className="py-3 px-4 text-right">Price</th>
+                    <th className="py-3 px-4">Approval Status</th>
+                    <th className="py-3 px-4 text-right">Enquiries</th>
+                    <th className="py-3 px-4">Owner Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[#E4E6E1] text-xs">
+                  {propRows.map(({ property, aggregateEnquiriesCount }) => (
+                    <tr key={property.id} className="hover:bg-[#FAFAF7] align-top">
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-start gap-3">
+                          <PropertyThumb src={property.imageUrl} alt={property.title} />
+                          <div>
+                            <div className="font-semibold text-sm text-[#0B1A30]">
+                              {property.title}
+                            </div>
+                            <div className="text-[#5A687A]">{property.locality}</div>
+                            {property.pendingEditSummary && (
+                              <div className="mt-1 text-[11px] text-[#B45309]">
+                                Pending edit: {property.pendingEditSummary}
+                              </div>
+                            )}
+                            {property.pendingStatusRequest && (
+                              <div className="mt-1 text-[11px] text-[#1155CC]">
+                                Requested: {property.pendingStatusRequest}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 uppercase font-mono text-[#5A687A]">
+                        {property.listingType}
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-mono font-semibold tabular-nums text-[#0B1A30]">
+                        {formatListingRateLine(property.rate, property.cadence)}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <StatusChip
+                          label={property.approvalStatus.replace(/_/g, ' ')}
+                          tone={approvalTone(property.approvalStatus)}
+                        />
+                      </td>
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-[#0B1A30]">
+                        {aggregateEnquiriesCount}
+                      </td>
+                      <td className="py-3.5 px-4 space-y-2 min-w-[235px]">
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            disabled={actionBusyId === property.id}
+                            onClick={() => handleStatusRequest(property.id, 'Rented / Sold')}
+                            className="px-2.5 py-1 text-[11px] font-medium border border-[#E4E6E1] hover:border-[#0088FF] rounded-md cursor-pointer bg-white"
+                          >
+                            Request Rented/Sold
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actionBusyId === property.id}
+                            onClick={() => handleStatusRequest(property.id, 'Remove Listing')}
+                            className="px-2.5 py-1 text-[11px] font-medium text-[#B91C1C] border border-[#E4E6E1] hover:border-[#DC2626] rounded-md cursor-pointer bg-white"
+                          >
+                            Request Removal
+                          </button>
+                        </div>
+                        <div className="flex gap-1.5">
+                          <input
+                            type="text"
+                            value={editDrafts[property.id] || ''}
+                            onChange={(e) =>
+                              setEditDrafts((prev) => ({ ...prev, [property.id]: e.target.value }))
+                            }
+                            placeholder="Request detail edit..."
+                            className="flex-1 px-2.5 py-1 text-xs bg-[#FAFAF7] border border-[#E4E6E1] rounded-md"
+                          />
+                          <button
+                            type="button"
+                            disabled={actionBusyId === property.id}
+                            onClick={() => handleEditRequest(property.id)}
+                            className="px-2.5 py-1 text-[11px] font-semibold bg-[#0B1A30] text-white rounded-md cursor-pointer"
+                          >
+                            Send
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     );
   }
@@ -688,6 +867,9 @@ export function OwnerViews({
               {pgListings.map(({ property }) => {
                 const pg = property.pgDetails!;
                 const vacant = Math.max(0, pg.totalBeds - pg.occupiedBeds);
+                const occupancyPct = Math.round(
+                  (pg.occupiedBeds / Math.max(1, pg.totalBeds)) * 100
+                );
                 return (
                   <div
                     key={property.id}
@@ -698,7 +880,7 @@ export function OwnerViews({
                         <h3 className="font-display text-base font-semibold text-[#0B1A30]">
                           {property.title}
                         </h3>
-                        <p className="text-xs text-[#5A687A]">
+                        <p className="text-xs text-[#5A687A] mt-0.5">
                           {pg.roomType} · {pg.genderPreference} ·{' '}
                           {pg.foodIncluded ? 'Meals Included' : 'Self-Cook'}
                         </p>
@@ -709,10 +891,23 @@ export function OwnerViews({
                       />
                     </div>
 
-                    <div className="flex items-center justify-between border-t border-[#E4E6E1] pt-3">
-                      <div className="font-mono text-xs tabular-nums text-[#334155]">
-                        Occupied: <strong>{pg.occupiedBeds}</strong> / {pg.totalBeds} beds
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs text-[#5A687A]">
+                        <span>Occupancy</span>
+                        <span className="font-mono tabular-nums font-semibold text-[#0B1A30]">
+                          {pg.occupiedBeds}/{pg.totalBeds} beds ({occupancyPct}%)
+                        </span>
                       </div>
+                      <div className="h-2 w-full rounded-full bg-[#F3F2EC] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#1155CC] transition-all duration-200"
+                          style={{ width: `${occupancyPct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-[#E4E6E1] pt-3">
+                      <span className="text-xs text-[#5A687A]">Adjust occupied count</span>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -720,9 +915,9 @@ export function OwnerViews({
                           onClick={() =>
                             handleBedDelta(property.id, pg.occupiedBeds, pg.totalBeds, -1)
                           }
-                          className="px-2.5 py-1 text-xs font-semibold border border-[#E4E6E1] rounded-md hover:border-[#0088FF] cursor-pointer disabled:opacity-40"
+                          className="px-3 py-1.5 text-xs font-semibold border border-[#E4E6E1] rounded-lg hover:border-[#0088FF] cursor-pointer disabled:opacity-40"
                         >
-                          -1 Occupied
+                          -1 Bed
                         </button>
                         <button
                           type="button"
@@ -730,9 +925,9 @@ export function OwnerViews({
                           onClick={() =>
                             handleBedDelta(property.id, pg.occupiedBeds, pg.totalBeds, 1)
                           }
-                          className="px-2.5 py-1 text-xs font-semibold bg-[#0B1A30] text-white rounded-md cursor-pointer disabled:opacity-40"
+                          className="px-3 py-1.5 text-xs font-semibold bg-[#0B1A30] text-white rounded-lg cursor-pointer disabled:opacity-40"
                         >
-                          +1 Occupied
+                          +1 Bed
                         </button>
                       </div>
                     </div>
@@ -753,18 +948,24 @@ export function OwnerViews({
                 key={property.id}
                 className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
-                <div>
-                  <div className="text-sm font-semibold text-[#0B1A30]">{property.title}</div>
-                  <div className="text-xs text-[#5A687A]">
-                    Current state: <strong>{property.status}</strong> ·{' '}
-                    {property.pendingStatusRequest
-                      ? `Pending change: ${property.pendingStatusRequest}`
-                      : 'Confirmed'}
+                <div className="flex items-center gap-3 min-w-0">
+                  <PropertyThumb src={property.imageUrl} alt={property.title} />
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-[#0B1A30] truncate">
+                      {property.title}
+                    </div>
+                    <div className="text-xs text-[#5A687A]">
+                      Status: <strong className="text-[#0B1A30]">{property.status}</strong> ·{' '}
+                      {property.pendingStatusRequest
+                        ? `Pending request: ${property.pendingStatusRequest}`
+                        : 'Confirmed'}
+                    </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
+                    disabled={actionBusyId === property.id}
                     onClick={() => handleStatusRequest(property.id, 'Active')}
                     className="px-3 py-1.5 text-xs font-medium border border-[#E4E6E1] rounded-lg hover:border-[#16A34A] cursor-pointer"
                   >
@@ -772,6 +973,7 @@ export function OwnerViews({
                   </button>
                   <button
                     type="button"
+                    disabled={actionBusyId === property.id}
                     onClick={() => handleStatusRequest(property.id, 'Occupied')}
                     className="px-3 py-1.5 text-xs font-medium border border-[#E4E6E1] rounded-lg hover:border-[#D97706] cursor-pointer"
                   >
@@ -792,7 +994,7 @@ export function OwnerViews({
         <SectionHeader
           eyebrow="Coordinated Visits"
           title="Visit Requests"
-          subtitle="You see proposed dates, time slots, and properties without receiving private customer phone numbers."
+          subtitle="View proposed dates, time slots, and properties without receiving private customer phone numbers."
         />
         <div className="bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
           {visitRequests.length === 0 ? (
@@ -803,53 +1005,57 @@ export function OwnerViews({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] text-[11px] font-mono uppercase tracking-wider text-[#5A687A]">
-                    <th className="py-2.5 px-4">Ref</th>
-                    <th className="py-2.5 px-4">Property</th>
-                    <th className="py-2.5 px-4">Proposed Date &amp; Slot</th>
-                    <th className="py-2.5 px-4">Status</th>
-                    <th className="py-2.5 px-4">Action</th>
+                  <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] text-xs font-medium text-[#5A687A]">
+                    <th className="py-3 px-4">Ref</th>
+                    <th className="py-3 px-4">Property</th>
+                    <th className="py-3 px-4">Proposed Date &amp; Slot</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E4E6E1]">
+                <tbody className="divide-y divide-[#E4E6E1] text-xs">
                   {visitRequests.map((vr) => (
-                    <tr key={vr.id}>
-                      <td className="py-3 px-4 font-mono text-xs text-[#1155CC]">
+                    <tr key={vr.id} className="hover:bg-[#FAFAF7]">
+                      <td className="py-3.5 px-4 font-mono font-semibold text-[#1155CC]">
                         {vr.enquiryCode}
                       </td>
-                      <td className="py-3 px-4">
-                        <div className="font-medium text-[#0B1A30]">{vr.propertyTitle}</div>
-                        <div className="text-xs text-[#5A687A]">{vr.locality}</div>
+                      <td className="py-3.5 px-4">
+                        <div className="font-semibold text-sm text-[#0B1A30]">
+                          {vr.propertyTitle}
+                        </div>
+                        <div className="text-[#5A687A]">{vr.locality}</div>
                       </td>
-                      <td className="py-3 px-4 font-mono text-xs tabular-nums">
+                      <td className="py-3.5 px-4 font-mono tabular-nums text-[#0B1A30]">
                         {vr.proposedDate} · {vr.proposedSlot}
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3.5 px-4">
                         <StatusChip
                           label={vr.status.replace('_', ' ')}
                           tone={vr.status === 'confirmed' ? 'green' : 'amber'}
                         />
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-3.5 px-4">
                         {vr.status === 'pending_owner' ? (
                           <div className="flex gap-2">
                             <button
                               type="button"
+                              disabled={actionBusyId === vr.id}
                               onClick={() => handleVisitDecision(vr.id, 'confirm')}
-                              className="px-3 py-1 text-xs font-semibold text-white bg-[#16A34A] rounded-md cursor-pointer"
+                              className="px-3 py-1.5 text-xs font-semibold text-white bg-[#16A34A] hover:bg-[#15803D] rounded-lg cursor-pointer"
                             >
                               Confirm
                             </button>
                             <button
                               type="button"
+                              disabled={actionBusyId === vr.id}
                               onClick={() => handleVisitDecision(vr.id, 'reschedule')}
-                              className="px-3 py-1 text-xs font-medium border border-[#E4E6E1] rounded-md cursor-pointer"
+                              className="px-3 py-1.5 text-xs font-medium border border-[#E4E6E1] rounded-lg cursor-pointer"
                             >
                               Reschedule
                             </button>
                           </div>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-xs text-[#5A687A]">
+                          <span className="inline-flex items-center gap-1.5 text-xs text-[#5A687A]">
                             <CalendarCheck2 className="w-3.5 h-3.5 text-[#16A34A]" />
                             {vr.ownerNote || 'Responded'}
                           </span>
@@ -879,7 +1085,7 @@ export function OwnerViews({
                 await apiMarkNotificationsRead();
                 await refreshWorkspace();
               }}
-              className="px-3.5 py-2 text-xs font-semibold bg-white border border-[#E4E6E1] rounded-lg cursor-pointer"
+              className="px-3.5 py-2 text-xs font-semibold bg-white border border-[#E4E6E1] hover:border-[#0088FF] rounded-lg cursor-pointer"
             >
               Mark all read
             </button>
@@ -892,13 +1098,17 @@ export function OwnerViews({
             notifications.map((n) => (
               <div key={n.id} className="p-4 flex items-start justify-between gap-3">
                 <div className="flex items-start gap-3">
-                  <Bell className="w-4 h-4 mt-0.5 text-[#1155CC]" />
+                  <Bell
+                    className={`w-4 h-4 mt-0.5 shrink-0 ${
+                      n.read ? 'text-[#5A687A]' : 'text-[#1155CC]'
+                    }`}
+                  />
                   <div>
                     <div className="text-sm font-semibold text-[#0B1A30]">{n.title}</div>
                     <p className="text-xs text-[#5A687A] mt-0.5">{n.body}</p>
                   </div>
                 </div>
-                {!n.read && <StatusChip label="New" tone="blue" />}
+                {!n.read && <StatusChip label="Unread" tone="blue" />}
               </div>
             ))
           )}
@@ -913,41 +1123,81 @@ export function OwnerViews({
         <SectionHeader
           eyebrow="KYC & Ownership"
           title="Documents & Verification"
-          subtitle="Private storage status for your Aadhaar KYC, Sikkim trade licenses, and property ownership proofs."
+          subtitle="Verification status for your Aadhaar KYC, Sikkim trade licenses, and property ownership records."
         />
-        <div className="bg-white border border-[#E4E6E1] rounded-xl divide-y divide-[#E4E6E1]">
-          {propRows.map(({ property }) => (
-            <div
-              key={property.id}
-              className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-            >
-              <div className="flex items-start gap-3">
-                <FileCheck2 className="w-4 h-4 mt-0.5 text-[#1155CC] shrink-0" />
-                <div>
-                  <div className="text-sm font-semibold text-[#0B1A30]">{property.title}</div>
-                  <div className="text-xs text-[#5A687A]">
-                    Doc Ref: <span className="font-mono">{property.verification.docReference}</span>
-                  </div>
-                  <div className="text-xs text-[#5A687A] mt-0.5">
-                    {property.verification.verificationNotes}
-                  </div>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-1.5 shrink-0">
-                <StatusChip
-                  label={`KYC: ${property.verification.ownerKycStatus}`}
-                  tone={property.verification.ownerKycStatus === 'verified' ? 'green' : 'amber'}
-                />
-                <StatusChip
-                  label={`Docs: ${property.verification.ownershipDocStatus}`}
-                  tone={property.verification.ownershipDocStatus === 'verified' ? 'green' : 'amber'}
-                />
-              </div>
-            </div>
-          ))}
+        <div className="bg-white border border-[#E4E6E1] rounded-xl overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-[#E4E6E1] bg-[#FAFAF7] text-xs font-medium text-[#5A687A]">
+                  <th className="py-3 px-4">Property</th>
+                  <th className="py-3 px-4">Document Ref</th>
+                  <th className="py-3 px-4">Owner KYC</th>
+                  <th className="py-3 px-4">Address Check</th>
+                  <th className="py-3 px-4">Deed / License</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E4E6E1] text-xs">
+                {propRows.map(({ property }) => (
+                  <tr key={property.id} className="hover:bg-[#FAFAF7]">
+                    <td className="py-3.5 px-4">
+                      <div className="font-semibold text-sm text-[#0B1A30]">{property.title}</div>
+                      <div className="text-[#5A687A] mt-0.5">
+                        {property.verification.verificationNotes}
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-4 font-mono text-[#0B1A30]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <FileCheck2 className="w-3.5 h-3.5 text-[#1155CC]" />
+                        {property.verification.docReference}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <StatusChip
+                        label={property.verification.ownerKycStatus}
+                        tone={property.verification.ownerKycStatus === 'verified' ? 'green' : 'amber'}
+                      />
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <StatusChip
+                        label={property.verification.addressVerified ? 'Verified' : 'Pending'}
+                        tone={property.verification.addressVerified ? 'green' : 'amber'}
+                      />
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <StatusChip
+                        label={property.verification.ownershipDocStatus}
+                        tone={
+                          property.verification.ownershipDocStatus === 'verified' ? 'green' : 'amber'
+                        }
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     );
+  }
+
+  async function handleSaveSettings(e: FormEvent) {
+    e.preventDefault();
+    setSettingsBusy(true);
+    setSettingsSaved('');
+    try {
+      await updateProfile({
+        name: ownerName.trim(),
+        phone: ownerPhone.trim(),
+        town: ownerTown.trim(),
+      });
+      setSettingsSaved('Account settings updated.');
+    } catch (err) {
+      setSettingsSaved(err instanceof Error ? err.message : 'Could not update settings');
+    } finally {
+      setSettingsBusy(false);
+    }
   }
 
   return (
@@ -957,32 +1207,81 @@ export function OwnerViews({
         title="Account Settings"
         subtitle="Owner custodian profile and verified contact preferences."
       />
-      <div className="bg-white border border-[#E4E6E1] rounded-xl p-5 space-y-4">
+      <form
+        onSubmit={handleSaveSettings}
+        className="bg-white border border-[#E4E6E1] rounded-xl p-5 sm:p-6 space-y-5"
+      >
         <div className="flex items-center justify-between border-b border-[#E4E6E1] pb-4">
           <div>
             <h2 className="font-display text-lg font-semibold text-[#0B1A30]">{actor.name}</h2>
-            <p className="text-xs text-[#5A687A]">{actor.title}</p>
+            <p className="text-xs text-[#5A687A] mt-0.5">{actor.title}</p>
           </div>
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#15803D]">
             <ShieldCheck className="w-4 h-4" />
-            Verified Custodian
+            {actor.kycStatus === 'pending' ? 'KYC Pending Review' : 'Verified Custodian'}
           </span>
         </div>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
           <div>
             <dt className="text-xs text-[#5A687A]">Email</dt>
-            <dd className="font-medium text-[#0B1A30]">{actor.email}</dd>
+            <dd className="font-medium text-[#0B1A30] mt-0.5">{actor.email}</dd>
           </div>
           <div>
-            <dt className="text-xs text-[#5A687A]">Contact (Hidden from Customers)</dt>
-            <dd className="font-mono text-[#0B1A30]">{actor.phone}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-[#5A687A]">Primary Hub</dt>
-            <dd className="font-medium text-[#0B1A30]">{actor.town}</dd>
+            <dt className="text-xs text-[#5A687A]">Contact Visibility</dt>
+            <dd className="text-xs text-[#5A687A] mt-0.5">Hidden from public buyers &amp; tenants</dd>
           </div>
         </dl>
-      </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#E4E6E1]">
+          <div>
+            <label htmlFor="own-prof-name" className="block text-xs font-semibold text-[#0B1A30] mb-1">
+              Custodian Name
+            </label>
+            <input
+              id="own-prof-name"
+              type="text"
+              value={ownerName}
+              onChange={(e) => setOwnerName(e.target.value)}
+              className="w-full h-10 px-3 rounded-lg border border-[#E4E6E1] bg-[#FAFAF7] text-sm text-[#0B1A30] focus:outline-none focus:border-[#0088FF]"
+            />
+          </div>
+          <div>
+            <label htmlFor="own-prof-phone" className="block text-xs font-semibold text-[#0B1A30] mb-1">
+              Phone / WhatsApp
+            </label>
+            <input
+              id="own-prof-phone"
+              type="tel"
+              value={ownerPhone}
+              onChange={(e) => setOwnerPhone(e.target.value)}
+              className="w-full h-10 px-3 rounded-lg border border-[#E4E6E1] bg-[#FAFAF7] text-sm font-mono tabular-nums text-[#0B1A30] focus:outline-none focus:border-[#0088FF]"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="own-prof-town" className="block text-xs font-semibold text-[#0B1A30] mb-1">
+              Primary Hub
+            </label>
+            <input
+              id="own-prof-town"
+              type="text"
+              value={ownerTown}
+              onChange={(e) => setOwnerTown(e.target.value)}
+              className="w-full h-10 px-3 rounded-lg border border-[#E4E6E1] bg-[#FAFAF7] text-sm text-[#0B1A30] focus:outline-none focus:border-[#0088FF]"
+            />
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-xs text-[#15803D]">{settingsSaved}</span>
+          <button
+            type="submit"
+            disabled={settingsBusy}
+            className="px-4 py-2 rounded-lg bg-[#0B1A30] hover:bg-[#1155CC] disabled:opacity-60 text-white text-xs font-semibold transition-colors cursor-pointer"
+          >
+            {settingsBusy ? 'Saving...' : 'Save Changes'}
+          </button>
+        </div>
+      </form>
+
+      <ChangePasswordCard />
     </div>
   );
 }

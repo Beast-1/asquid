@@ -1,5 +1,5 @@
-import { INITIAL_PROPERTIES } from './sikkimProperties';
-import type { PropertyListing } from '../types/property';
+import { INITIAL_PROPERTIES } from './sikkimProperties.ts';
+import type { PropertyListing } from '../types/property.ts';
 import type {
   AppointmentRecord,
   AuditLogEntry,
@@ -11,7 +11,7 @@ import type {
   ManagedProperty,
   NotificationItem,
   SupportTicket,
-} from '../types/ecosystem';
+} from '../types/ecosystem.ts';
 
 export const DEMO_USERS: EcosystemUser[] = [
   {

@@ -1,10 +1,10 @@
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, LayoutDashboard, MessageCircle, Sparkles } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, LayoutDashboard, LogIn, LogOut, MessageCircle, Sparkles } from 'lucide-react';
 import { AzureSquidWordmark } from '../AzureSquidLogo';
 import { Sheet } from './Sheet';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { useEcosystem } from '../../context/EcosystemContext';
-import { ROLE_META, type UserRole } from '../../types/ecosystem';
+import { ROLE_META } from '../../types/ecosystem';
 import {
   AZURE_SQUID_CONCIERGE_WHATSAPP,
   whatsappDeepLink,
@@ -18,17 +18,9 @@ const QUICK_LOCATIONS = [
   { label: 'All Regions', to: '/locations' },
 ];
 
-const QUICK_ROLES: Array<{ role: UserRole; label: string }> = [
-  { role: 'customer', label: 'Customer' },
-  { role: 'owner', label: 'Owner / PG' },
-  { role: 'admin', label: 'Gaurav · Supply' },
-  { role: 'ops_manager', label: 'Darpan · CRM' },
-];
-
 export function MenuSheet() {
-  const navigate = useNavigate();
   const { menuOpen, setMenuOpen, openListSpace } = useMarketplace();
-  const { actor, switchDemoRole } = useEcosystem();
+  const { actor, signOut } = useEcosystem();
   const close = () => setMenuOpen(false);
 
   const categories = [
@@ -70,12 +62,21 @@ export function MenuSheet() {
       footer={
         <div className="flex items-center gap-2.5">
           <Link
-            to="/dashboard"
+            to={actor ? '/dashboard' : '/login'}
             onClick={close}
             className="flex-1 min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0B1A30] hover:bg-[#1155CC] text-[#FAFAF7] text-xs font-semibold transition-colors shadow-[0_10px_24px_-12px_rgba(11,26,48,0.45)]"
           >
-            <LayoutDashboard className="w-4 h-4 text-[#00D4FF]" />
-            <span>Open Portal</span>
+            {actor ? (
+              <>
+                <LayoutDashboard className="w-4 h-4 text-[#00D4FF]" />
+                <span>Open Portal</span>
+              </>
+            ) : (
+              <>
+                <LogIn className="w-4 h-4 text-[#00D4FF]" />
+                <span>Sign In</span>
+              </>
+            )}
           </Link>
           <a
             href={conciergeHref}
@@ -91,59 +92,73 @@ export function MenuSheet() {
       }
     >
       <nav aria-label="Menu Navigation" className="space-y-6">
-        {/* 0. Active Asquid Ecosystem Portal & Quick Role Switcher */}
+        {/* 0. Active Asquid Ecosystem Portal Status */}
         <section
           aria-labelledby="menu-portal-heading"
           className="p-4 rounded-2xl bg-white/55 backdrop-blur-md border border-white/80 shadow-[0_10px_24px_-14px_rgba(11,26,48,0.18),inset_0_1px_0_rgba(255,255,255,0.85)] space-y-3"
         >
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p
-                id="menu-portal-heading"
-                className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#1155CC] font-semibold flex items-center gap-1"
-              >
-                <Sparkles className="w-3 h-3" />
-                Asquid Ecosystem Portal
-              </p>
-              <div className="text-sm font-semibold text-[#0B1A30] mt-0.5">
-                {actor.name}{' '}
-                <span className="text-xs font-normal text-[#5A687A]">
-                  ({ROLE_META[actor.role].shortTag})
-                </span>
-              </div>
-            </div>
-            <Link
-              to="/dashboard"
-              onClick={close}
-              className="px-2.5 py-1 rounded-lg bg-[#0B1A30] text-white text-[11px] font-semibold hover:bg-[#1155CC] transition-colors shrink-0"
-            >
-              Open &rarr;
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-2 gap-1.5">
-            {QUICK_ROLES.map((r) => {
-              const active = actor.role === r.role;
-              return (
-                <button
-                  key={r.role}
-                  type="button"
-                  onClick={async () => {
-                    await switchDemoRole(r.role);
-                    close();
-                    navigate('/dashboard');
-                  }}
-                  className={`py-1.5 px-2 rounded-lg text-[11px] font-medium border transition-all cursor-pointer ${
-                    active
-                      ? 'bg-[#0B1A30] text-white border-[#0B1A30]'
-                      : 'bg-white/65 text-[#334155] border-white/80 hover:border-[#0088FF] hover:text-[#1155CC]'
-                  }`}
+          {actor ? (
+            <>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p
+                    id="menu-portal-heading"
+                    className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#1155CC] font-semibold flex items-center gap-1"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    Signed In
+                  </p>
+                  <div className="text-sm font-semibold text-[#0B1A30] mt-0.5">
+                    {actor.name}{' '}
+                    <span className="text-xs font-normal text-[#5A687A]">
+                      ({ROLE_META[actor.role].shortTag})
+                    </span>
+                  </div>
+                </div>
+                <Link
+                  to="/dashboard"
+                  onClick={close}
+                  className="px-2.5 py-1 rounded-lg bg-[#0B1A30] text-white text-[11px] font-semibold hover:bg-[#1155CC] transition-colors shrink-0"
                 >
-                  {r.label}
-                </button>
-              );
-            })}
-          </div>
+                  Open &rarr;
+                </Link>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  await signOut();
+                  close();
+                }}
+                className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-[11px] font-medium border border-[#E4E6E1] bg-white/75 text-[#334155] hover:text-[#DC2626] hover:border-[#DC2626]/40 transition-colors cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Sign Out
+              </button>
+            </>
+          ) : (
+            <div className="space-y-2.5">
+              <div>
+                <p
+                  id="menu-portal-heading"
+                  className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#1155CC] font-semibold flex items-center gap-1"
+                >
+                  <Sparkles className="w-3 h-3" />
+                  Azure Squid Account
+                </p>
+                <p className="text-xs text-[#5A687A] mt-1">
+                  Sign in as a customer, property owner, or team member to manage enquiries and spaces.
+                </p>
+              </div>
+              <Link
+                to="/login"
+                onClick={close}
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-[#0B1A30] hover:bg-[#1155CC] text-white text-xs font-semibold transition-colors"
+              >
+                <LogIn className="w-3.5 h-3.5 text-[#00D4FF]" />
+                Sign In or Create Account
+              </Link>
+            </div>
+          )}
         </section>
 
         {/* 1. Explore by Category — Sleek Glassmorphic Row Cards */}

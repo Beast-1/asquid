@@ -36,6 +36,9 @@ const PrivacyPage = lazy(() =>
 const DashboardPage = lazy(() =>
   import('./pages/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage }))
 );
+const LoginPage = lazy(() =>
+  import('./pages/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
 
 const SearchOverlay = lazy(() =>
   import('./components/market/SearchOverlay').then((m) => ({ default: m.SearchOverlay }))
@@ -85,6 +88,7 @@ function AppShell() {
             <Route path="/saved" element={<Saved />} />
             <Route path="/locations" element={<LocationsPage />} />
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/login" element={<LoginPage />} />
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
